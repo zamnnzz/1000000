@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const admin = require('firebase-admin');
+const {readSession}=require('./_lib/baynana-email-session');
 const {CODES,BUNDLES}=require("./_lib/activation-catalog");
 const {trackingUpdates}=require("./_lib/activation-tracking");
 function digits(v){return String(v||'').replace(/[٠-٩]/g,d=>'0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]).replace(/[۰-۹]/g,d=>'0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)]).replace(/\D/g,'');}
@@ -14,12 +15,17 @@ module.exports=async function(req,res){
   const origin=req.headers.origin;
   if(origin){let host;try{host=new URL(origin).host;}catch{return reply(res,403,{ok:false,error:'forbidden'});}if(host!==req.headers.host)return reply(res,403,{ok:false,error:'forbidden'});}
   const body=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
-  const phone=digits(body.phone);if(!/^\d{10,15}$/.test(phone))return reply(res,422,{ok:false,error:'invalid_phone'});
+  const phone=digits(body.phone);
+  let emailId=null;
+  if(body.action==='baynana-progress' && body.emailAccount){
+   emailId=readSession(req);
+   if(!emailId || body.emailAccount!=='email:'+emailId)return reply(res,401,{ok:false,error:'login_required'});
+  }else if(!/^\d{10,15}$/.test(phone))return reply(res,422,{ok:false,error:'invalid_phone'});
   if(!['library','activate','baynana-progress'].includes(body.action))return reply(res,422,{ok:false,error:'invalid_action'});
   const db=database();
   if(body.action==='baynana-progress'){
    const {byId,readProgress,recordQuestion}=require('./_lib/baynana-progress');
-   const customer=db.ref('customers/'+phone);
+   const customer=db.ref(emailId?'baynanaEmailPlayers/'+emailId:'customers/'+phone);
    if(!(await customer.child('name').get()).exists())return reply(res,404,{ok:false,error:'account_not_found'});
    const ref=customer.child('baynana');
    let snapshot;

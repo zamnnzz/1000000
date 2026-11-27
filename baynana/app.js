@@ -382,7 +382,7 @@ $('newGameTab').onclick = () => window.showBaynanaHistory(false);
 $('previousGamesTab').onclick = () => window.showBaynanaHistory(true);
 window.addEventListener('storage', event => {
   if (!$('previousGamesPanel').hidden &&
-      (event.key === 'playerPhone' || event.key?.startsWith('baynana-history-v1:'))) {
+      (['playerPhone','baynanaEmailAccount'].includes(event.key) || event.key?.startsWith('baynana-history-v1:'))) {
     window.renderBaynanaHistory();
   }
 });
@@ -464,7 +464,7 @@ $('sessionSetupForm').onsubmit = async event => {
   const selectedCategories = draft.map(ids => ids.map(id => categories.find(category => category.id === id).name));
   error.textContent = '';
   start.disabled = true;
-  const phone = localStorage.getItem('playerPhone');
+  const phone = (localStorage.getItem('baynanaEmailAccount') || localStorage.getItem('playerPhone'));
   const session = { name, teams, categories: selectedCategories, aids: aidsForRound };
   const loaded = await window.loadBaynanaRound(async () => {
     const previousIds = phone ? await window.BaynanaAvailability.usedQuestions(phone) : undefined;
@@ -472,7 +472,7 @@ $('sessionSetupForm').onsubmit = async event => {
     return { questionIds: session.questionIds, played: new Set() };
   });
   start.disabled = false;
-  if (!$('sessionSetupDialog').open || phone !== localStorage.getItem('playerPhone')) {
+  if (!$('sessionSetupDialog').open || phone !== (localStorage.getItem('baynanaEmailAccount') || localStorage.getItem('playerPhone'))) {
     if (loaded) window.BaynanaQuestions.releaseMedia();
     return;
   }

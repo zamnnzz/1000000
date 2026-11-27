@@ -1,0 +1,109 @@
+const crypto = require('node:crypto');
+const admin = require('firebase-admin');
+const { sign, matches, readSession, setSession } = require('./_lib/baynana-email-session');
+
+const minute = 60_000;
+const sender = 'verify@zamn.games';
+
+function database() {
+  if (!admin.apps.length) {
+    admin.initializeApp({
+      credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '{}')),
+      databaseURL: 'https://zamn-games-default-rtdb.europe-west1.firebasedatabase.app'
+    });
+  }
+  return admin.database();
+}
+
+async function sendCode(email, code) {
+  const response = await fetch('https://api.sendpulse.com/smtp/emails', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + process.env.SENDPULSE_API_KEY, 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(8000),
+    body: JSON.stringify({
+      email: {
+        subject: 'رمز تسجيل الدخول إلى بيننا تحدّي',
+        text: 'رمز تسجيل الدخول: ' + code + '\nصلاحية الرمز عشر دقائق.',
+        html: Buffer.from('<div dir="rtl">رمز تسجيل الدخول إلى بيننا تحدّي <strong>' +
+          code + '</strong><p>صلاحية الرمز عشر دقائق.</p></div>').toString('base64'),
+        from: { name: 'بيننا تحدّي', email: sender },
+        to: [{ email }]
+      }
+    })
+  });
+  const result = await response.json();
+  if (!response.ok || result.result !== true) throw new Error('Email provider rejected the message');
+}
+
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const reply = (status, data) => res.status(status).json(data);
+  if (req.method !== 'POST') return reply(405, { error: 'method' });
+  try {
+    if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) {
+      return reply(403, { error: 'origin' });
+    }
+    const { action, email: rawEmail, name: rawName, code } = req.body || {};
+    if (action === 'logout') {
+      setSession(res, null);
+      return reply(200, { ok: true });
+    }
+    if (!process.env.SENDPULSE_API_KEY) return reply(503, { error: 'unavailable' });
+    const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
+    const name = typeof rawName === 'string' ? rawName.trim() : '';
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return reply(422, { error: 'email' });
+    }
+    const id = sign('email:' + email);
+    const db = database();
+    const challenge = db.ref('baynanaEmailChallenges/' + id);
+    const now = Date.now();
+    if (action === 'send') {
+      if (!name || name.length > 40) return reply(422, { error: 'name' });
+      // Limit all requests before contacting the provider, including failed delivery attempts.
+      const hour = Math.floor(now / (60 * minute));
+      const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim();
+      const quota = await db.ref('baynanaEmailHourlyQuota').transaction(current => {
+        const data = current?.hour === hour ? current : { hour, total: 0, clients: {} };
+        const client = sign('ip:' + ip);
+        const count = data.clients[client] || 0;
+        if (data.total >= 40 || count >= 6) return;
+        return { hour, total: data.total + 1, clients: { ...data.clients, [client]: count + 1 } };
+      });
+      if (!quota.committed) return reply(429, { error: 'rate' });
+      const otp = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+      const nonce = crypto.randomUUID();
+      const hash = sign('otp:' + id + ':' + nonce + ':' + otp);
+      const pending = await challenge.transaction(previous => {
+        if (previous && previous.sentAt > now - minute) return;
+        return { hash, nonce, name, sentAt: now, expiresAt: now + 10 * minute, attempts: 0 };
+      });
+      if (!pending.committed) return reply(429, { error: 'rate' });
+      try {
+        await sendCode(email, otp);
+      } catch (error) {
+        await challenge.transaction(value => value?.nonce === nonce ? null : undefined);
+        throw error;
+      }
+      return reply(200, { ok: true });
+    }
+    if (action !== 'verify' || typeof code !== 'string' || !/^\d{6}$/.test(code)) {
+      return reply(422, { error: 'code' });
+    }
+    const claim = crypto.randomUUID();
+    const result = await challenge.transaction(current => {
+      if (!current || current.claim || current.expiresAt <= now || current.attempts >= 5) return;
+      const hash = sign('otp:' + id + ':' + current.nonce + ':' + code);
+      return matches(hash, current.hash) ?
+        { name: current.name, sentAt: current.sentAt, expiresAt: current.expiresAt, claim } :
+        { ...current, attempts: current.attempts + 1 };
+    });
+    const verified = result.snapshot.val();
+    if (!result.committed || verified?.claim !== claim) return reply(422, { error: 'code' });
+    await db.ref('baynanaEmailPlayers/' + id + '/name').set(verified.name);
+    setSession(res, id);
+    return reply(200, { ok: true, account: 'email:' + id, name: verified.name });
+  } catch {
+    return reply(503, { error: 'unavailable' });
+  }
+};

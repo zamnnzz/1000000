@@ -6,7 +6,7 @@ let roundHistoryKey;
 let viewingHistory = false;
 
 function historyKey() {
-  const phone = localStorage.getItem('playerPhone');
+  const phone = (localStorage.getItem('baynanaEmailAccount') || localStorage.getItem('playerPhone'));
   return 'baynana-history-v1:' + (phone || 'guest');
 }
 
@@ -124,7 +124,7 @@ function renderHistory() {
         action.disabled = true;
         const loaded = await window.loadBaynanaRound(async () => {
           if (!current.session.questionIds) {
-            const phone = localStorage.getItem('playerPhone');
+            const phone = (localStorage.getItem('baynanaEmailAccount') || localStorage.getItem('playerPhone'));
             const previousIds = phone ? await window.BaynanaAvailability.usedQuestions(phone) : undefined;
             window.assignBaynanaRound(current.session, previousIds);
           }

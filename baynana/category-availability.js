@@ -52,11 +52,11 @@
     const response = await fetch('/api/game-access', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'baynana-progress', phone, ...progress })
+      body: JSON.stringify({ action: 'baynana-progress', ...(phone.startsWith('email:') ? { emailAccount: phone } : { phone }), ...progress })
     });
     const result = await response.json();
     if (!response.ok || !result.ok) throw new Error('progress_unavailable');
-    if (phone === localStorage.getItem('playerPhone')) {
+    if (phone === (localStorage.getItem('baynanaEmailAccount') || localStorage.getItem('playerPhone'))) {
       account = phone;
       state = remainingByCategory(result.remaining);
       paint();
@@ -66,7 +66,7 @@
 
   async function refresh() {
     if (document.getElementById('categorySetup').hidden) return;
-    const phone = localStorage.getItem('playerPhone') || '';
+    const phone = (localStorage.getItem('baynanaEmailAccount') || localStorage.getItem('playerPhone')) || '';
     account = phone;
     state = null;
     paint();
@@ -92,7 +92,7 @@
     },
     async consume(phone, questionId, roundId, slot) {
       if (!phone || !questionId) return;
-      if (phone !== localStorage.getItem('playerPhone')) throw new Error('account_changed');
+      if (phone !== (localStorage.getItem('baynanaEmailAccount') || localStorage.getItem('playerPhone'))) throw new Error('account_changed');
       await request(phone, { questionId, roundId, slot });
     }
   };
@@ -102,10 +102,10 @@
     if (!document.getElementById('categorySetup').hidden) refresh();
   }).observe(document.getElementById('categorySetup'), { attributes: true, attributeFilter: ['hidden'] });
   window.addEventListener('storage', event => {
-    if (event.key === 'playerPhone') refresh();
+    if (['playerPhone','baynanaEmailAccount'].includes(event.key)) refresh();
   });
   window.addEventListener('focus', () => {
-    if (account !== (localStorage.getItem('playerPhone') || '')) refresh();
+    if (account !== ((localStorage.getItem('baynanaEmailAccount') || localStorage.getItem('playerPhone')) || '')) refresh();
   });
   refresh();
 })();
