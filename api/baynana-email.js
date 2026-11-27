@@ -1,19 +1,9 @@
 const crypto = require('node:crypto');
-const admin = require('firebase-admin');
+const emailDatabase = require('./_lib/baynana-email-database');
 const { sign, matches, readSession, setSession } = require('./_lib/baynana-email-session');
 
 const minute = 60_000;
 const sender = 'verify@zamn.games';
-
-function database() {
-  if (!admin.apps.length) {
-    admin.initializeApp({
-      credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '{}')),
-      databaseURL: 'https://zamn-games-default-rtdb.europe-west1.firebasedatabase.app'
-    });
-  }
-  return admin.database();
-}
 
 async function sendCode(email, code) {
   const response = await fetch('https://api.sendpulse.com/smtp/emails', {
@@ -55,7 +45,7 @@ module.exports = async (req, res) => {
       return reply(422, { error: 'email' });
     }
     const id = sign('email:' + email);
-    const db = database();
+    const db = emailDatabase();
     const challenge = db.ref('baynanaEmailChallenges/' + id);
     const now = Date.now();
     if (action === 'send') {
