@@ -101,3 +101,37 @@ html #accountModal.baynana-email-account .player-login-header {
 #baynanaEmailStatus {
   margin: 6px 0 0;
 }
+
+
+.baynana-email-account .baynana-email-destination,
+.baynana-email-account .baynana-email-code-hint {
+  margin: 0 0 1rem;
+  color: #5d465f;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.baynana-email-account #baynanaEmailCode {
+  text-align: center;
+  font-size: 1.65rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .35em;
+  padding-inline-start: calc(1rem + .35em);
+}
+.baynana-email-account .baynana-email-code-hint {
+  margin: .5rem 0;
+  font-size: .875rem;
+}
+.baynana-email-account .baynana-email-resend {
+  color: #452653;
+  background: #efe4f3;
+  border: 0;
+  border-radius: .75rem;
+  padding: .55rem .85rem;
+  margin-bottom: .65rem;
+  font: inherit;
+  cursor: pointer;
+}
+.baynana-email-account .baynana-email-resend:disabled {
+  color: #654c6c;
+  cursor: wait;
+}

@@ -3,6 +3,8 @@ const emailDatabase = require('./_lib/baynana-email-database');
 const { sign, matches, readSession, setSession } = require('./_lib/baynana-email-session');
 
 const minute = 60_000;
+const otpLifetime = 10 * minute;
+const initialResend = 30_000;
 const sender = 'verify@zamn.games';
 
 async function sendCode(email, code) {
@@ -49,6 +51,9 @@ module.exports = async (req, res) => {
     const challenge = db.ref('baynanaEmailChallenges/' + id);
     const now = Date.now();
     if (action === 'send') {
+      const existing = (await challenge.get()).val();
+      const wait = (existing?.resendAt ?? (existing ? existing.sentAt + minute : 0)) - now;
+      if (wait > 0) return reply(429, { error: 'rate', retryAfter: Math.ceil(wait / 1000) });
       if (!name || name.length > 40) return reply(422, { error: 'name' });
       // Limit all requests before contacting the provider, including failed delivery attempts.
       const hour = Math.floor(now / (60 * minute));
@@ -65,23 +70,30 @@ module.exports = async (req, res) => {
       const nonce = crypto.randomUUID();
       const hash = sign('otp:' + id + ':' + nonce + ':' + otp);
       const pending = await challenge.transaction(previous => {
-        if (previous && previous.sentAt > now - minute) return;
-        return { hash, nonce, name, sentAt: now, expiresAt: now + 10 * minute, attempts: 0 };
+        if (previous && (previous.resendAt ?? previous.sentAt + minute) > now) return;
+        const resendAt = now + (previous && !previous.claim && previous.expiresAt > now ? minute : initialResend);
+        return { hash, nonce, name, sentAt: now, resendAt, expiresAt: now + otpLifetime, attempts: 0 };
       });
-      if (!pending.committed) return reply(429, { error: 'rate' });
+      if (!pending.committed) {
+        const blocked = pending.snapshot.val();
+        return reply(429, { error: 'rate', retryAfter: Math.max(1, Math.ceil(((blocked?.resendAt ?? now + initialResend) - now) / 1000)) });
+      }
       try {
         await sendCode(email, otp);
       } catch (error) {
         await challenge.transaction(value => value?.nonce === nonce ? null : undefined);
         throw error;
       }
-      return reply(200, { ok: true });
+      return reply(200, { ok: true, retryAfter: (pending.snapshot.val().resendAt - now) / 1000 });
     }
     if (action !== 'verify' || typeof code !== 'string' || !/^\d{6}$/.test(code)) {
       return reply(422, { error: 'code' });
     }
     const claim = crypto.randomUUID();
     const result = await challenge.transaction(current => {
+      // A cold RTDB client can see null on the first transaction invocation.
+      // Returning null lets the server compare state and retry with the stored challenge.
+      if (current === null) return null;
       if (!current || current.claim || current.expiresAt <= now || current.attempts >= 5) return;
       const hash = sign('otp:' + id + ':' + current.nonce + ':' + code);
       return matches(hash, current.hash) ?

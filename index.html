@@ -55,7 +55,7 @@
 </style>
 
 <link rel="stylesheet" href="/css/section-nav.css?v=9b92cf54f6a4">
-<script>if(new URLSearchParams(location.search).get("section")==="baynana"){document.documentElement.classList.add("challenge-context");if(new URLSearchParams(location.search).get("embeddedAccount")==="1")document.documentElement.classList.add("challenge-auth")}</script><link rel="stylesheet" href="/css/section-context.css?v=191-email"><script defer src="/js/section-context.js?v=192-email-otp"></script><link rel="stylesheet" href="/css/baynana-promo.css?v=15"></head>
+<script>if(new URLSearchParams(location.search).get("section")==="baynana"){document.documentElement.classList.add("challenge-context");if(new URLSearchParams(location.search).get("embeddedAccount")==="1")document.documentElement.classList.add("challenge-auth")}</script><link rel="stylesheet" href="/css/section-context.css?v=192-otp-timer"><script defer src="/js/section-context.js?v=192-otp-timer"></script><link rel="stylesheet" href="/css/baynana-promo.css?v=15"></head>
 <body>
 <header class="zamn-site-header"><div class="zamn-header-inner"><a class="zamn-header-brand" href="/" aria-label="زامن"><img src="/favicon.png" alt="" width="38" height="38"><strong>زامن</strong></a><div class="zamn-experience-switch"><span class="experience-switch-label">اختر تجربتك</span><nav class="zamn-section-nav zamn-home-switch" aria-label="اختر بين ألعاب زامن وبيننا تحدي"><a href="/" class="is-active" aria-current="true"><span class="experience-choice-text"><strong>ألعاب زامن</strong></span></a><a href="/baynana/" class="baynana-nav-link"><span class="experience-choice-text"><strong>بيننا تحدّي</strong></span><span class="baynana-new-badge"><span aria-hidden="true">✦</span> جديد</span></a></nav></div><button class="login-float" id="homeLogin" type="button">تسجيل الدخول <span aria-hidden="true"><span class="z-icon z-icon-game" aria-hidden="true"></span></span></button></div></header>
 
@@ -435,15 +435,19 @@
 </header>
 <main class="player-login-content">
 <form class="player-login-card" id="baynanaEmailStage" hidden>
-<h3>تسجيل الدخول</h3>
+<h3 id="baynanaEmailHeading">تسجيل الدخول</h3>
+<div id="baynanaEmailDetails">
 <label for="baynanaPlayerName">اسم اللاعب</label>
 <input class="player-login-input player-name-input" id="baynanaPlayerName" name="name" autocomplete="name" placeholder="اسم اللاعب" maxlength="40" required>
 <label for="baynanaPlayerEmail">البريد الإلكتروني</label>
 <input class="player-login-input player-name-input" id="baynanaPlayerEmail" name="email" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com" maxlength="254" required>
+</div>
 <div id="baynanaEmailCodeStage" hidden>
+<p id="baynanaEmailDestination" class="baynana-email-destination"></p>
 <label for="baynanaEmailCode">رمز التحقق</label>
 <input class="player-login-input" id="baynanaEmailCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr">
-<button type="button" id="baynanaResendCode">إعادة إرسال الرمز</button>
+<p class="baynana-email-code-hint">الرمز صالح لمدة ١٠ دقائق. استخدم أحدث رسالة.</p>
+<button type="button" id="baynanaResendCode" class="baynana-email-resend">إعادة إرسال الرمز</button>
 </div>
 <button class="player-login-main-button" type="submit">إرسال رمز التحقق</button>
 <p class="player-login-card-text" id="baynanaEmailStatus" role="status" hidden></p>
@@ -538,7 +542,7 @@
 <script defer src="/js/support.js?v=20261107-customer-whatsapp-v95"></script>
 <script defer src="/js/admin-stats.js?v=20261107-customer-whatsapp-v95"></script>
 <script defer src="/js/admin-grants.js?v=20261107-home-grants-v85"></script>
-<script defer="" src="/js/account.js?v=192-email-otp"></script>
+<script defer="" src="/js/account.js?v=192-otp-timer"></script>
 <script>
 (function(){
   var KEY="zamn_home_screen_tip_seen";
