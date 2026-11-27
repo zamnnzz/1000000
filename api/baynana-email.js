@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const emailDatabase = require('./_lib/baynana-email-database');
+const { normalizeEmail, purchasedGames } = require('./_lib/email-purchases');
 const { sign, matches, readSession, setSession } = require('./_lib/baynana-email-session');
 
 const minute = 60_000;
@@ -40,16 +41,23 @@ module.exports = async (req, res) => {
       setSession(res, null);
       return reply(200, { ok: true });
     }
-    if (action === 'session') {
+    if (action === 'session' || action === 'profile') {
       const account = readSession(req);
-      if (!account) return reply(200, { ok: true, account: null });
-      const name = (await emailDatabase().ref('baynanaEmailPlayers/' + account + '/name').get()).val();
-      return reply(200, { ok: true, account: name ? 'email:' + account : null, name });
+      if (!account) return action === 'session'
+        ? reply(200, { ok: true, account: null })
+        : reply(401, { error: 'login_required' });
+      const player = emailDatabase().ref('baynanaEmailPlayers/' + account);
+      const name = (await player.child('name').get()).val();
+      if (action === 'session') return reply(200, { ok: true, account: name ? 'email:' + account : null, name });
+      if (!name) return reply(401, { error: 'login_required' });
+      const email = normalizeEmail((await player.child('email').get()).val());
+      const games = await purchasedGames(email).catch(() => null);
+      return reply(200, { ok: true, name, email, games });
     }
     if (!process.env.SENDPULSE_API_KEY) return reply(503, { error: 'unavailable' });
-    const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
+    const email = normalizeEmail(rawEmail);
     const name = typeof rawName === 'string' ? rawName.trim() : '';
-    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!email) {
       return reply(422, { error: 'email' });
     }
     const id = sign('email:' + email);
@@ -128,7 +136,7 @@ module.exports = async (req, res) => {
     const verified = result.snapshot.val();
     if (!result.committed || verified?.claim !== claim) return reply(422, { error: 'code' });
     try {
-      await db.ref('baynanaEmailPlayers/' + id + '/name').set(verified.name);
+      await db.ref('baynanaEmailPlayers/' + id).update({ name: verified.name, email });
     } catch (error) {
       await challenge.transaction(value => value === null ? null : value.claim === claim ? claimedChallenge : undefined);
       throw error;
