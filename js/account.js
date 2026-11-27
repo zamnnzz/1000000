@@ -566,7 +566,7 @@
         countdown=setInterval(renderResend,250);
         renderResend();
       }
-      async function emailLogin(action){
+      async function emailLogin(action,requestNew=false){
         if(busy||(action==="send"&&Date.now()<resendUntil)) return;
         const code=codeInput.value.trim().replace(/[٠-٩۰-۹]/g,(digit)=>
           String("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹".indexOf(digit)%10));
@@ -581,7 +581,7 @@
         try{
           const response=await fetch("/api/baynana-email",{
             method:"POST",headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({action,name:nameInput.value,email:emailInput.value,code})
+            body:JSON.stringify({action,name:nameInput.value,email:emailInput.value,code,resend:requestNew})
           });
           const result=await response.json();
           if(!response.ok || !result.ok){
@@ -595,8 +595,8 @@
           }
           if(action==="send"){
             showCodeStep();
-            startResendTimer(result.retryAfter || 30);
-            emailStatus.textContent="تم إرسال رمز التحقق إلى بريدك.";
+            startResendTimer(result.retryAfter ?? 30);
+            emailStatus.textContent=result.codePending?"أدخل الرمز اللي وصلك. ما أرسلنا رمزًا جديدًا.":"تم إرسال رمز التحقق إلى بريدك.";
             return;
           }
           localStorage.setItem("baynanaEmailAccount",result.account);
@@ -617,7 +617,7 @@
         event.preventDefault();
         emailLogin(codeStage.hidden?"send":"verify");
       });
-      resend.addEventListener("click",()=>emailLogin("send"));
+      resend.addEventListener("click",()=>emailLogin("send",true));
     }else if(loginParams.get("login")==="1"){
       renderLibrary(); showLogin();
       const clean=new URL(location.href);clean.searchParams.delete("login");history.replaceState(null,"",clean.pathname+clean.search+clean.hash);

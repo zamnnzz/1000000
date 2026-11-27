@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 
 const cookieName = 'baynana_email_session';
-const maxAge = 7 * 24 * 60 * 60;
+const sessionLifetimeSeconds = 400 * 24 * 60 * 60;
 
 function sign(value) {
   const secret = process.env.BAYNANA_EMAIL_SECRET;
@@ -23,10 +23,10 @@ function readSession(req) {
 }
 
 function setSession(res, id) {
-  const data = id ? id + '.' + (Date.now() + maxAge * 1000) : '';
+  const data = id ? id + '.' + (Date.now() + sessionLifetimeSeconds * 1000) : '';
   const value = id ? data + '.' + sign('session:' + data) : '';
   res.setHeader('Set-Cookie', cookieName + '=' + value +
-    '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + (id ? maxAge : 0));
+    '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + (id ? sessionLifetimeSeconds : 0));
 }
 
 module.exports = { sign, matches, readSession, setSession };

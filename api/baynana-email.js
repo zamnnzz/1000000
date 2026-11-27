@@ -35,10 +35,16 @@ module.exports = async (req, res) => {
     if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) {
       return reply(403, { error: 'origin' });
     }
-    const { action, email: rawEmail, name: rawName, code } = req.body || {};
+    const { action, email: rawEmail, name: rawName, code, resend } = req.body || {};
     if (action === 'logout') {
       setSession(res, null);
       return reply(200, { ok: true });
+    }
+    if (action === 'session') {
+      const account = readSession(req);
+      if (!account) return reply(200, { ok: true, account: null });
+      const name = (await emailDatabase().ref('baynanaEmailPlayers/' + account + '/name').get()).val();
+      return reply(200, { ok: true, account: name ? 'email:' + account : null, name });
     }
     if (!process.env.SENDPULSE_API_KEY) return reply(503, { error: 'unavailable' });
     const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
@@ -54,6 +60,9 @@ module.exports = async (req, res) => {
       if (!name || name.length > 40) return reply(422, { error: 'name' });
       const existing = (await challenge.get()).val();
       const wait = (existing?.resendAt ?? (existing ? existing.sentAt + minute : 0)) - now;
+      if (resend !== true && existing && !existing.claim && existing.expiresAt > now) {
+        return reply(200, { ok: true, codePending: true, retryAfter: Math.max(0, Math.ceil(wait / 1000)) });
+      }
       if (wait > 0) return reply(429, {
         error: 'cooldown', retryAfter: Math.ceil(wait / 1000),
         codePending: !existing.claim && existing.expiresAt > now
@@ -78,22 +87,25 @@ module.exports = async (req, res) => {
       const otp = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
       const nonce = crypto.randomUUID();
       const hash = sign('otp:' + id + ':' + nonce + ':' + otp);
+      let replaced;
       const pending = await challenge.transaction(previous => {
-        if (previous && (previous.resendAt ?? previous.sentAt + minute) > now) return;
+        if (previous && ((previous.resendAt ?? previous.sentAt + minute) > now ||
+          (resend !== true && !previous.claim && previous.expiresAt > now))) return;
+        replaced = previous;
         const resendAt = now + (previous && !previous.claim && previous.expiresAt > now ? minute : initialResend);
         return { hash, nonce, name, sentAt: now, resendAt, expiresAt: now + otpLifetime, attempts: 0 };
       });
       if (!pending.committed) {
         const blocked = pending.snapshot.val();
-        return reply(429, {
-          error: 'cooldown', retryAfter: Math.max(1, Math.ceil(((blocked?.resendAt ?? now + initialResend) - now) / 1000)),
-          codePending: Boolean(blocked && !blocked.claim && blocked.expiresAt > now)
-        });
+        const codePending = Boolean(blocked && !blocked.claim && blocked.expiresAt > now);
+        const retryAfter = Math.max(0, Math.ceil(((blocked?.resendAt ?? now + initialResend) - now) / 1000));
+        if (resend !== true && codePending) return reply(200, { ok: true, codePending, retryAfter });
+        return reply(429, { error: 'cooldown', retryAfter, codePending });
       }
       try {
         await sendCode(email, otp);
       } catch (error) {
-        await challenge.transaction(value => value?.nonce === nonce ? null : undefined);
+        await challenge.transaction(value => value === null ? null : value.nonce === nonce ? replaced ?? null : undefined);
         throw error;
       }
       return reply(200, { ok: true, retryAfter: (pending.snapshot.val().resendAt - now) / 1000 });
@@ -102,19 +114,25 @@ module.exports = async (req, res) => {
       return reply(422, { error: 'code' });
     }
     const claim = crypto.randomUUID();
+    let claimedChallenge;
     const result = await challenge.transaction(current => {
       // A cold RTDB client can see null on the first transaction invocation.
       // Returning null lets the server compare state and retry with the stored challenge.
       if (current === null) return null;
       if (!current || current.claim || current.expiresAt <= now || current.attempts >= 5) return;
       const hash = sign('otp:' + id + ':' + current.nonce + ':' + code);
-      return matches(hash, current.hash) ?
-        { name: current.name, sentAt: current.sentAt, expiresAt: current.expiresAt, claim } :
-        { ...current, attempts: current.attempts + 1 };
+      if (!matches(hash, current.hash)) return { ...current, attempts: current.attempts + 1 };
+      claimedChallenge = current;
+      return { name: current.name, sentAt: current.sentAt, expiresAt: current.expiresAt, claim };
     });
     const verified = result.snapshot.val();
     if (!result.committed || verified?.claim !== claim) return reply(422, { error: 'code' });
-    await db.ref('baynanaEmailPlayers/' + id + '/name').set(verified.name);
+    try {
+      await db.ref('baynanaEmailPlayers/' + id + '/name').set(verified.name);
+    } catch (error) {
+      await challenge.transaction(value => value === null ? null : value.claim === claim ? claimedChallenge : undefined);
+      throw error;
+    }
     setSession(res, id);
     return reply(200, { ok: true, account: 'email:' + id, name: verified.name });
   } catch {
