@@ -51,21 +51,30 @@ module.exports = async (req, res) => {
     const challenge = db.ref('baynanaEmailChallenges/' + id);
     const now = Date.now();
     if (action === 'send') {
+      if (!name || name.length > 40) return reply(422, { error: 'name' });
       const existing = (await challenge.get()).val();
       const wait = (existing?.resendAt ?? (existing ? existing.sentAt + minute : 0)) - now;
-      if (wait > 0) return reply(429, { error: 'rate', retryAfter: Math.ceil(wait / 1000) });
-      if (!name || name.length > 40) return reply(422, { error: 'name' });
+      if (wait > 0) return reply(429, {
+        error: 'cooldown', retryAfter: Math.ceil(wait / 1000),
+        codePending: !existing.claim && existing.expiresAt > now
+      });
       // Limit all requests before contacting the provider, including failed delivery attempts.
       const hour = Math.floor(now / (60 * minute));
+      const minuteBucket = Math.floor(now / minute);
       const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim();
       const quota = await db.ref('baynanaEmailHourlyQuota').transaction(current => {
         const data = current?.hour === hour ? current : { hour, total: 0, clients: {} };
         const client = sign('ip:' + ip);
-        const count = data.clients[client] || 0;
+        const entry = data.clients[client];
+        const count = entry?.minuteBucket === minuteBucket ? entry.count : 0;
         if (data.total >= 40 || count >= 6) return;
-        return { hour, total: data.total + 1, clients: { ...data.clients, [client]: count + 1 } };
+        return { hour, total: data.total + 1, clients: { ...data.clients, [client]: { minuteBucket, count: count + 1 } } };
       });
-      if (!quota.committed) return reply(429, { error: 'rate' });
+      if (!quota.committed) {
+        const hourlyFull = quota.snapshot.val()?.total >= 40;
+        const interval = hourlyFull ? 60 * minute : minute;
+        return reply(429, { error: 'quota', retryAfter: Math.ceil((interval - now % interval) / 1000) });
+      }
       const otp = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
       const nonce = crypto.randomUUID();
       const hash = sign('otp:' + id + ':' + nonce + ':' + otp);
@@ -76,7 +85,10 @@ module.exports = async (req, res) => {
       });
       if (!pending.committed) {
         const blocked = pending.snapshot.val();
-        return reply(429, { error: 'rate', retryAfter: Math.max(1, Math.ceil(((blocked?.resendAt ?? now + initialResend) - now) / 1000)) });
+        return reply(429, {
+          error: 'cooldown', retryAfter: Math.max(1, Math.ceil(((blocked?.resendAt ?? now + initialResend) - now) / 1000)),
+          codePending: Boolean(blocked && !blocked.claim && blocked.expiresAt > now)
+        });
       }
       try {
         await sendCode(email, otp);

@@ -524,12 +524,40 @@
       let busy=false;
       let resendUntil=0;
       let countdown;
+      const digitsFormat=new Intl.NumberFormat("ar-SA");
+      const boxes=[...emailStage.querySelectorAll(".baynana-email-code-boxes span")];
+      function paintCode(){
+        codeInput.value=codeInput.value.replace(/[٠-٩۰-۹]/g,(digit)=>
+          String("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹".indexOf(digit)%10)).replace(/[^0-9]/g,"").slice(0,6);
+        boxes.forEach((box,index)=>{box.textContent=codeInput.value[index]||"";});
+      }
+      function showCodeStep(){
+        nameInput.readOnly=emailInput.readOnly=true;
+        $("baynanaEmailDetails").hidden=true;
+        $("baynanaEmailHeading").textContent="أدخل رمز التحقق";
+        $("baynanaEmailDestination").textContent="أرسلنا الرمز إلى "+emailInput.value.trim();
+        codeStage.hidden=false;
+        codeInput.value="";
+        paintCode();
+        codeInput.focus();
+      }
+      codeInput.addEventListener("input",paintCode);
+      codeInput.addEventListener("paste",(event)=>{
+        if(!event.clipboardData) return;
+        event.preventDefault();
+        codeInput.value=event.clipboardData.getData("text").trim();
+        paintCode();
+      });
       function renderResend(){
         const seconds=Math.max(0,Math.ceil((resendUntil-Date.now())/1000));
         resend.disabled=busy||seconds>0;
-        resend.textContent=seconds
-          ? "إعادة الإرسال خلال "+new Intl.NumberFormat("ar-SA").format(seconds)+" ث"
-          : "إعادة إرسال الرمز";
+        const remaining=seconds<60 ? digitsFormat.format(seconds)+" ث"
+          : digitsFormat.format(Math.ceil(seconds/60))+" د";
+        resend.textContent=seconds?"إعادة الإرسال خلال "+remaining:"إعادة إرسال الرمز";
+        submit.disabled=busy||(codeStage.hidden&&seconds>0);
+        submit.textContent=codeStage.hidden
+          ? (seconds?"يمكن طلب الرمز خلال "+remaining:"إرسال رمز التحقق")
+          : "تحقق وسجّل الدخول";
         if(!seconds) clearInterval(countdown);
       }
       function startResendTimer(seconds){
@@ -557,22 +585,17 @@
           });
           const result=await response.json();
           if(!response.ok || !result.ok){
-            if(result.error==="rate"&&result.retryAfter>0) startResendTimer(result.retryAfter);
-            emailStatus.textContent=result.error==="rate"?"انتظر قليلًا ثم حاول مرة ثانية."
+            if(result.codePending && codeStage.hidden) showCodeStep();
+            if(result.retryAfter>0) startResendTimer(result.retryAfter);
+            emailStatus.textContent=result.error==="cooldown"?(result.codePending?"استخدم الرمز الموجود في بريدك.":"تقدر تطلب رمزًا جديدًا بعد انتهاء العدّاد.")
+              :result.error==="quota"?"بلغ الإرسال الحد المؤقت. حاول بعد انتهاء العدّاد."
               :result.error==="code"?"الرمز غير صحيح أو انتهت صلاحيته."
               :"تعذّر إكمال الطلب. تأكد من البريد وحاول مرة ثانية.";
             return;
           }
           if(action==="send"){
-            nameInput.readOnly=emailInput.readOnly=true;
-            $("baynanaEmailDetails").hidden=true;
-            $("baynanaEmailHeading").textContent="أدخل رمز التحقق";
-            $("baynanaEmailDestination").textContent="أرسلنا الرمز إلى "+emailInput.value.trim();
-            codeStage.hidden=false;
+            showCodeStep();
             startResendTimer(result.retryAfter || 30);
-            codeInput.value="";
-            codeInput.focus();
-            submit.textContent="تحقق وسجّل الدخول";
             emailStatus.textContent="تم إرسال رمز التحقق إلى بريدك.";
             return;
           }
@@ -586,7 +609,7 @@
         }catch{
           emailStatus.textContent="تعذّر الاتصال بالخادم. حاول مرة ثانية.";
         }finally{
-          busy=submit.disabled=false;
+          busy=false;
           renderResend();
         }
       }

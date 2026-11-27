@@ -110,12 +110,61 @@ html #accountModal.baynana-email-account .player-login-header {
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-.baynana-email-account #baynanaEmailCode {
-  text-align: center;
-  font-size: 1.65rem;
+#accountModal #baynanaEmailStage [hidden] {
+  display: none !important;
+}
+#baynanaEmailDetails {
+  display: grid;
+  gap: .55rem;
+}
+html #accountModal.baynana-email-account .player-login-header {
+  padding: 10px clamp(48px, 10vw, 80px) !important;
+}
+#accountModal.baynana-email-account .baynana-email-wordmark {
+  height: clamp(50px, 11vh, 68px);
+}
+#accountModal.baynana-email-account .player-login-content {
+  width: min(100%, 460px) !important;
+  padding: clamp(14px, 4vh, 28px) 12px 24px !important;
+}
+#accountModal #baynanaEmailStage {
+  padding: clamp(14px, 4vw, 24px) !important;
+}
+.baynana-email-code-entry {
+  position: relative;
+  margin-top: .5rem;
+}
+.baynana-email-code-boxes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(4px, 1.4vw, 8px);
+  max-width: 312px;
+  margin-inline: auto;
+}
+.baynana-email-code-boxes span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px solid #af94b7;
+  border-radius: .65rem;
+  background: #fffaf0;
+  color: #2c1537;
+  font-size: clamp(1rem, 5vw, 1.5rem);
   font-variant-numeric: tabular-nums;
-  letter-spacing: .35em;
-  padding-inline-start: calc(1rem + .35em);
+}
+.baynana-email-code-entry:focus-within .baynana-email-code-boxes span {
+  border-color: #78518a;
+}
+.baynana-email-code-entry:focus-within span:empty:not(span:empty ~ span:empty) {
+  box-shadow: inset 0 0 0 1px #78518a;
+}
+#baynanaEmailStage #baynanaEmailCode {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: text;
 }
 .baynana-email-account .baynana-email-code-hint {
   margin: .5rem 0;
