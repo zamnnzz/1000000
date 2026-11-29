@@ -68,24 +68,8 @@
     window.visualViewport.addEventListener("scroll",()=>applyStableViewport(false),{passive:true});
   }
 
-  const GAMES = window.ZAMN_GAMES || [];
-  const gamePath=g=>g?.path||("/game/"+g.slug);
   const CFG = window.ZAMN_FIREBASE_CONFIG || {};
-  const countries = [
-    {name:"السعودية",flag:"",code:"966",length:9},{name:"الإمارات",flag:"",code:"971",length:9},
-    {name:"البحرين",flag:"",code:"973",length:8},{name:"الكويت",flag:"",code:"965",length:8},
-    {name:"عمان",flag:"",code:"968",length:8},{name:"قطر",flag:"",code:"974",length:8},
-    {name:"اليمن",flag:"",code:"967",length:9},{name:"الأردن",flag:"",code:"962",length:9},
-    {name:"لبنان",flag:"",code:"961",length:8},{name:"سوريا",flag:"",code:"963",length:9},
-    {name:"العراق",flag:"",code:"964",length:10},{name:"فلسطين",flag:"",code:"970",length:9},
-    {name:"مصر",flag:"",code:"20",length:10},{name:"ليبيا",flag:"",code:"218",length:9},
-    {name:"تونس",flag:"",code:"216",length:8},{name:"الجزائر",flag:"",code:"213",length:9},
-    {name:"المغرب",flag:"",code:"212",length:9},{name:"موريتانيا",flag:"",code:"222",length:8},
-    {name:"السودان",flag:"",code:"249",length:9},{name:"الصومال",flag:"",code:"252",length:8},
-    {name:"جيبوتي",flag:"",code:"253",length:8},{name:"جزر القمر",flag:"",code:"269",length:7}
-  ];
-
-  let db=null, firebasePromise=null, phone="", playerName="", pendingPhone="", ownedCodes=[], pendingGame=null, trialTimer=null, playerTopTimer=null;
+  let db=null, firebasePromise=null, phone="", playerName="", accountRevision=0, trialTimer=null, playerTopTimer=null;
   const $ = id => document.getElementById(id);
 
   function loadScript(src){
@@ -114,31 +98,14 @@
     el.textContent=text; el.className="z-message "+(type==="error"?"error":"ok"); el.hidden=false;
     clearTimeout(message._t); message._t=setTimeout(()=>el.hidden=true,3500);
   }
-  function normalizeDigits(v){
-    return String(v||"")
-      .replace(/[٠-٩]/g,d=>"0123456789"["٠١٢٣٤٥٦٧٨٩".indexOf(d)])
-      .replace(/[۰-۹]/g,d=>"0123456789"["۰۱۲۳۴۵۶۷۸۹".indexOf(d)])
-      .replace(/[^0-9]/g,"");
-  }
-
-  function normalizeCode(v){ return normalizeDigits(v); }
-  async function accessRequest(action, data={}){
-    const response=await fetch('/api/game-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,phone,...data})});
+  async function accessRequest(){
+    const response=await fetch('/api/game-access',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'library'})
+    });
     const result=await response.json().catch(()=>({}));
-    if(!response.ok||!result.ok){
-      if(result.error==='invalid_code')throw Error('الكود غير صحيح');
-      if(result.error==='too_many_attempts')throw Error('محاولات كثيرة، انتظر قليلًا ثم حاول مجددًا');
-      throw Error('تعذر الاتصال بخدمة التفعيل، حاول مجددًا');
-    }
-    return result;
+    if(!response.ok||!result.ok) throw Object.assign(new Error(result.error),{status:response.status});
+    return result.games;
   }
-  async function loadOwnedGames(p){
-    const result=await accessRequest('library',{phone:p});
-    ownedCodes=Array.isArray(result.games)?result.games:[];
-    renderLibrary();return ownedCodes;
-  }
-  function isOwned(game){return ownedCodes.includes(game.slug);}
-
   async function updatePresence(game=null,entryType=null){
     try{
       await ensureFirebase();
@@ -224,154 +191,51 @@
     window.addEventListener("popstate",recordPage,{passive:true});
   }
 
-  function showLogin(){
-    modal("accountModal",true);
-    if($("baynanaEmailStage")) $("baynanaEmailStage").hidden=true;
-    $("loginStage").hidden=!!phone;
-    $("nameStage").hidden=true;
-    $("accountStage").hidden=!phone;
-    if($("logoutBtn")) $("logoutBtn").hidden=!phone;
-    if(phone){
-      $("accountName").textContent=playerName||"لاعب";
-      $("accountPhone").textContent="+"+phone;
-      renderLibrary();
-      prepareAccountActivation(pendingGame);
-    }
+  function openSharedAccount(game=null){
+    const query=new URLSearchParams({section:"zamn"});
+    if(game) query.set("game",game.slug);
+    location.assign("/baynana/account/?"+query);
   }
 
   function updateHomeLoginLabel(){
     const button=$("homeLogin");
-    if(button) button.innerHTML=(phone?"العابي":"تسجيل الدخول")+' <span aria-hidden="true"><span class="z-icon z-icon-game" aria-hidden="true"></span></span>';
-    if(phone && playerName) localStorage.setItem("zamnPlayerProfile",JSON.stringify({phone,name:playerName}));
-    else localStorage.removeItem("zamnPlayerProfile");
+    const signedIn=Boolean(localStorage.getItem("baynanaEmailAccount"));
+    if(button) button.innerHTML=(signedIn?"حسابي":"تسجيل الدخول")+' <span aria-hidden="true"><span class="z-icon z-icon-game" aria-hidden="true"></span></span>';
     window.dispatchEvent(new Event("zamn-account-change"));
   }
 
-  function ensureAccountActivationCard(){
-    if($("accountActivationCard")) return;
-    const stage=$("accountStage");
-    if(!stage) return;
-    const card=document.createElement("div");
-    card.className="player-activation-card";
-    card.id="accountActivationCard";
-    card.innerHTML=`
-      <div class="player-activation-icon" aria-hidden="true"><span class="z-icon z-icon-lock" aria-hidden="true"></span></div>
-      <div class="player-activation-copy">
-        <h3>أدخل كود اللعبة أو الباقة</h3>
-        <p id="accountActivationHint">أدخل كود الشراء؛ كود اللعبة يفعّل لعبتها، وكود الباقة يفعّل جميع ألعابها.</p>
-      </div>
-      <div class="player-activation-row">
-        <input autocomplete="one-time-code" class="player-login-input" id="accountGameCodeInput" inputmode="numeric" placeholder="كود اللعبة أو الباقة">
-        <button class="player-activation-button" id="activateAccountCodeBtn" type="button">تفعيل الكود</button>
-      </div>`;
-    const libraryHeading=stage.querySelector(".player-library-heading");
-    stage.insertBefore(card,libraryHeading||null);
-  }
-
-  function prepareAccountActivation(game=null){
-    const hint=$("accountActivationHint");
-    if(hint){
-      hint.textContent=game
-        ? `أدخل كود ${game.name} الذي استلمته بعد الشراء، وستُحفظ اللعبة في حسابك.`
-        : "أدخل كود الشراء؛ كود اللعبة يفعّل لعبتها، وكود الباقة يفعّل جميع ألعابها.";
-    }
-  }
-
-  async function login(){
-    const c=countries[+$("countrySelect").value||0];
-    const local=normalizeDigits($("phoneInput").value);
-    if(local.length!==c.length){ message(`رقم ${c.name} يجب أن يكون ${c.length} أرقام`,"error"); return; }
-    const full=c.code+local;
-    if(full==="966591216299"){
-      if(!window.ZamnSupport){ message("تعذر فتح إدارة الدعم، حدّث الصفحة","error"); return; }
-      if(!await window.ZamnSupport.authenticateOwner()) return;
-    }
-    try{
-      await ensureFirebase();
-      const snap=await db.ref("customers/"+full+"/name").get();
-      if(snap.exists() && String(snap.val()).trim()){
-        phone=full; playerName=String(snap.val()).trim();
-        localStorage.setItem("playerPhone",phone);
-        await db.ref("customers/"+phone+"/lastLogin").set(Date.now());
-        await loadOwnedGames(phone); await updatePresence();
-        updateHomeLoginLabel(); showLogin(); message("تم تسجيل الدخول");
-        if(full==="966591216299")modal("accountModal",false);
-      }else{
-        pendingPhone=full;
-        $("loginStage").hidden=true; $("nameStage").hidden=false; $("accountStage").hidden=true;
-      }
-    }catch(e){ message(e.message||"تعذر تسجيل الدخول","error"); }
-  }
-
-  async function saveName(){
-    const name=$("playerNameInput").value.trim();
-    if(!name){ message("اكتب اسم اللاعب","error"); return; }
-    if(!$("termsAgree").checked){ message("يجب الموافقة على التعهد أولاً","error"); return; }
-    try{
-      await ensureFirebase();
-      await db.ref("customers/"+pendingPhone+"/name").set(name);
-      await db.ref("customers/"+pendingPhone+"/agreeTerms").set(true);
-      await db.ref("customers/"+pendingPhone+"/agreeTermsAt").set(Date.now());
-      await db.ref("customers/"+pendingPhone+"/lastLogin").set(Date.now());
-      phone=pendingPhone; playerName=name; pendingPhone="";
-      localStorage.setItem("playerPhone",phone);
-      await loadOwnedGames(phone); await updatePresence();
-      updateHomeLoginLabel(); showLogin(); message("تم إنشاء الحساب");
-      if(phone==="966591216299")modal("accountModal",false);
-    }catch(e){ message(e.message||"تعذر الحفظ","error"); }
-  }
-
   async function restoreLogin(){
-    const saved=localStorage.getItem("playerPhone");
-    if(!saved)return;
-    if(saved==="966591216299" && (!window.ZamnSupport || !await window.ZamnSupport.authenticateOwner({prompt:false})))return;
+    const revision=++accountRevision;
+    const cached=localStorage.getItem("baynanaEmailAccount");
+    updateHomeLoginLabel();
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),5000);
     try{
-      await ensureFirebase();
-      const snap=await db.ref("customers/"+saved+"/name").get();
-      if(snap.exists() && String(snap.val()).trim()){
-        phone=saved; playerName=String(snap.val()).trim();
-        await loadOwnedGames(phone); await updatePresence();
-        updateHomeLoginLabel();
-      }else {localStorage.removeItem("playerPhone");localStorage.removeItem("zamnPlayerProfile");}
-    }catch(e){ console.warn(e); }
-  }
-
-  async function logout(){
-    try{ await updatePresence(); }catch{}
-    localStorage.removeItem("playerPhone");
-    phone="";playerName="";ownedCodes=[];
-    pendingGame=null; updateHomeLoginLabel();
-    modal("accountModal",false); renderLibrary(); message("تم تسجيل الخروج");
-  }
-
-  function renderLibrary(){
-    const box=$("ownedGamesList");
-    const inline=$("ownedGamesInline");
-    const owned=GAMES.filter(isOwned);
-
-    const renderInto=(target,oldStyle=false)=>{
-      if(!target)return;
-      target.innerHTML="";
-      if(!owned.length){
-        target.innerHTML='<div class="z-empty">لا توجد العاب محفوظة في حسابك حتى الآن.</div>';
-        return;
-      }
-      owned.forEach(g=>{
-        const a=document.createElement("a");
-        a.href=gamePath(g);
-        if(oldStyle){
-          a.className="player-library-game";
-          a.innerHTML=`<div class="player-library-image-wrap"><img class="player-library-image" src="${g.squareImage||g.image}" alt="غلاف ${g.name}" width="512" height="512" decoding="async"></div><div class="player-library-game-info"><h4>${g.name}</h4><p>لعبة محفوظة في حسابك</p></div><span class="player-library-open">فتح</span>`;
-        }else{
-          a.className="owned-game-card";
-          a.innerHTML=`<img src="${g.squareImage||g.image}" alt="غلاف ${g.name}" width="512" height="512" decoding="async"><div><strong>${g.name}</strong><span>فتح صفحة اللعبة ←</span></div>`;
-        }
-        target.appendChild(a);
+      const response=await fetch('/api/baynana-email',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'session'}),signal:controller.signal
       });
-    };
-
-    renderInto(box,false);
-    renderInto(inline,true);
+      const profile=response.ok?await response.json():null;
+      if(revision!==accountRevision||localStorage.getItem("baynanaEmailAccount")!==cached)return;
+      if(profile?.account){
+        phone=profile.phone||"";
+        playerName=profile.name||"";
+        localStorage.setItem("baynanaEmailAccount",profile.account);
+        localStorage.setItem("baynanaEmailPlayerName",playerName);
+        if(phone){
+          localStorage.setItem("playerPhone",phone);
+          localStorage.setItem("zamnPlayerProfile",JSON.stringify({phone,name:playerName}));
+        }
+      }else if(response.status===401){
+        phone=playerName="";
+        localStorage.removeItem("baynanaEmailAccount");
+        localStorage.removeItem("baynanaEmailPlayerName");
+      }
+      updateHomeLoginLabel();
+    }catch{
+      // The shared account page can open even when the session check is slow.
+    }finally{
+      clearTimeout(timer);
+    }
   }
 
   function currentGame(){ return window.ZAMN_CURRENT_GAME || null; }
@@ -379,45 +243,17 @@
   async function requestPlay(game){
     if(!game)return;
     if(game.directPlay===true){ openPlayer(game,"direct"); return; }
-    if(!phone){
-      pendingGame=game; showLogin(); message("سجل دخولك أولاً","error"); return;
+    try{
+      const games=await accessRequest();
+      if(games.includes(game.slug)){ openPlayer(game,"owned"); return; }
+      openSharedAccount(game);
+    }catch(error){
+      if(error.status===401){ openSharedAccount(game); return; }
+      message('تعذّر التحقق من ألعاب حسابك. حاول مرة ثانية.','error');
     }
-    try{await loadOwnedGames(phone);}catch{message('تعذر التحقق من ألعابك، حاول مجددًا','error');return;}
-    if(isOwned(game)){ openPlayer(game,"owned"); return; }
-    pendingGame=game;
-    showLogin();
-    prepareAccountActivation(game);
-    $("accountGameCodeInput")?.focus();
-    message("أدخل كود اللعبة لإضافتها إلى حسابك");
-  }
-
-  async function activateAccountCode(){
-    if(!phone){ showLogin(); return; }
-    const input=$("accountGameCodeInput");
-    const entered=normalizeCode(input?.value);
-    if(!entered){ message("أدخل كود اللعبة أو الباقة","error"); return; }
-    try{
-      const result=await accessRequest('activate',{code:entered});
-      ownedCodes=result.games;renderLibrary();
-      pendingGame=null;prepareAccountActivation();
-      if(input)input.value='';message(result.activation?.type==='bundle'?`تم تفعيل ${result.activation.name} وإضافة ${result.activation.count} ألعاب إلى حسابك`:'تم حفظ اللعبة في حسابك');
-    }catch(e){message(e.message||'تعذر حفظ الكود','error');}
-  }
-
-  async function verifyCode(){
-    const game=pendingGame||currentGame();if(!game)return;
-    if(!phone){modal('codeModal',false);showLogin();return;}
-    const entered=normalizeCode($('gameCodeInput').value);
-    if(!entered){message('أدخل كود اللعبة','error');return;}
-    try{
-      const result=await accessRequest('activate',{code:entered,slug:game.slug});
-      ownedCodes=result.games;renderLibrary();
-      modal('codeModal',false);message(result.activation?.type==='bundle'?`تم تفعيل ${result.activation.name} وإضافة ${result.activation.count} ألعاب إلى حسابك`:'تم حفظ اللعبة في حسابك');openPlayer(game,'owned');
-    }catch(e){message(e.message||'تعذر حفظ الرمز','error');}
   }
 
   function openPlayer(game,entryType){
-    modal("codeModal",false);
     // أثناء تشغيل اللعبة نُظهر مسار اللعبة القديم فقط، بدون تغيير رابط التشغيل نفسه.
     // صفحات /game/... تبقى خارج الـ sitemap ومعلّمة noindex كما هي.
     try{
@@ -484,295 +320,10 @@
     },1000);
   }
 
-  function initBaynanaAccount(embedded){
-    const stage=$("baynanaEmailStage");
-    const status=$("baynanaEmailStatus");
-    const register=$("baynanaRegister");
-    const login=$("baynanaLogin");
-    const credentials=$("baynanaCredentialsForm");
-    const verification=$("baynanaEmailCodeStage");
-    const resetEmailForm=$("baynanaResetEmailForm");
-    const resetPasswordForm=$("baynanaResetPasswordForm");
-    const name=$("baynanaPlayerName");
-    const email=$("baynanaPlayerEmail");
-    const resetEmail=$("baynanaResetEmail");
-    const newPassword=$("baynanaNewPassword");
-    const confirmNewPassword=$("baynanaConfirmNewPassword");
-    const forgotPassword=$("baynanaForgotPassword");
-    const password=$("baynanaPassword");
-    const confirmation=$("baynanaConfirmPassword");
-    const code=$("baynanaEmailCode");
-    const submit=credentials.querySelector('[type="submit"]');
-    const buttons=stage.querySelectorAll("button");
-    const toggles=stage.querySelectorAll(".baynana-password-toggle");
-    const errors={
-      rate:"انتظر قليلًا ثم حاول مرة ثانية.",
-      name:"اكتب اسم اللاعب، بحد أقصى ٤٠ حرفًا.",
-      email:"أدخل بريدًا إلكترونيًا صحيحًا.",
-      password:"استخدم كلمة مرور من ٨ إلى ١٢٨ حرفًا.",
-      password_mismatch:"كلمتا المرور غير متطابقتين.",
-      credentials:"البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا سبق لك الدخول بالرمز فقط، اختر «سجّل جديد» لتعيين كلمة مرور.",
-      account_exists:"يوجد حساب بهذا البريد. اختر «لدي حساب» لتسجيل الدخول.",
-      code:"الرمز غير صحيح أو انتهت صلاحيته. يمكنك طلب رمز جديد.",
-      challenge:"تغيّر طلب التحقق. ابدأ الطلب من جديد.",
-      reset_expired:"انتهت مهلة تغيير كلمة المرور. اطلب رمز تحقق جديدًا."
-    };
-    let mode;
-    let pending;
-    let resetToken;
-    let busy=false;
-
-    const overlay=$("accountModal");
-    overlay.classList.add("baynana-email-account");
-    modal("accountModal",true);
-    const logo=document.createElement("img");
-    logo.className="baynana-email-wordmark";
-    logo.src="/baynana/assets/baynana-wordmark-v2.webp";
-    logo.alt="بيننا تحدّي";
-    $("accountTitle").replaceChildren(logo);
-    $("loginStage").hidden=true;
-    stage.hidden=false;
-    if(!embedded){
-      document.querySelector('[data-close-modal="accountModal"]').addEventListener("click",()=>location.assign("/baynana/"),{once:true});
-    }
-    function showPassword(toggle,visible){
-      $(toggle.getAttribute("aria-controls")).type=visible?"text":"password";
-      toggle.querySelector("use").setAttribute("href",visible?"#baynana-eye-closed":"#baynana-eye-open");
-      toggle.setAttribute("aria-label",(visible?"إخفاء ":"إظهار ")+toggle.dataset.fieldLabel);
-    }
-
-    toggles.forEach(toggle=>{
-      const field=$(toggle.getAttribute("aria-controls"));
-      toggle.addEventListener("pointerdown",event=>{
-        if(document.activeElement===field) event.preventDefault();
-      });
-      toggle.addEventListener("click",()=>showPassword(toggle,field.type==="password"));
-    });
-
-    let focusFrame;
-    function keepFocusedFieldVisible(){
-      cancelAnimationFrame(focusFrame);
-      focusFrame=requestAnimationFrame(()=>{
-        const input=document.activeElement;
-        if(!input?.matches("input")||!stage.contains(input)) return;
-        const field=input.getBoundingClientRect();
-        const visible=overlay.getBoundingClientRect();
-        if(field.bottom>visible.bottom-18) overlay.scrollTop+=field.bottom-visible.bottom+18;
-        if(field.top<visible.top+12) overlay.scrollTop+=field.top-visible.top-12;
-      });
-    }
-    window.visualViewport?.addEventListener("resize",keepFocusedFieldVisible,{passive:true});
-    window.addEventListener("resize",keepFocusedFieldVisible,{passive:true});
-    stage.addEventListener("focusin",keepFocusedFieldVisible);
-
-    function selectMode(next,focus=true){
-      mode=next;
-      pending=resetToken=null;
-      const signingUp=next==="register";
-      const recovering=next==="reset";
-      register.setAttribute("aria-pressed",String(signingUp));
-      login.setAttribute("aria-pressed",String(!signingUp));
-      verification.hidden=resetPasswordForm.hidden=true;
-      resetEmailForm.hidden=!recovering;
-      credentials.hidden=recovering;
-      forgotPassword.hidden=signingUp;
-      $("baynanaCredentialsTitle").textContent=signingUp?"إنشاء حساب":"تسجيل الدخول";
-      $("baynanaNameField").hidden=!signingUp;
-      name.disabled=!signingUp;
-      name.required=signingUp;
-      toggles.forEach(toggle=>showPassword(toggle,false));
-      $("baynanaPasswordConfirmation").hidden=!signingUp;
-      confirmation.disabled=!signingUp;
-      confirmation.required=signingUp;
-      password.value=confirmation.value=code.value=newPassword.value=confirmNewPassword.value="";
-      password.autocomplete=signingUp?"new-password":"current-password";
-      if(signingUp) password.setAttribute("aria-describedby","baynanaPasswordHint");
-      else password.removeAttribute("aria-describedby");
-      submit.textContent=signingUp?"إرسال رمز التحقق":"دخول اللعبة";
-      status.textContent="";
-      if(recovering) resetEmail.value=email.value;
-      if(focus) (recovering?resetEmail:signingUp?name:email).focus();
-    }
-
-    async function request(action,data,busyText){
-      if(busy) return;
-      busy=true;
-      buttons.forEach(button=>button.disabled=true);
-      status.textContent=busyText;
-      let focus;
-      try{
-        const response=await fetch("/api/baynana-email",{
-          method:"POST",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({action,...data})
-        });
-        const result=await response.json();
-        if(!response.ok || !result.ok){
-          status.textContent=errors[result.error]||"تعذّر إكمال الطلب. حاول مرة ثانية.";
-          if(result.error==="name") focus=name;
-          if(result.error==="code") focus=code;
-          if(result.error==="reset_expired"){
-            const previousEmail=pending.email;
-            selectMode("reset",false);
-            resetEmail.value=previousEmail;
-            status.textContent=errors.reset_expired;
-            focus=resetEmail;
-          }
-          return;
-        }
-        if(["register","resend","reset-send","reset-resend"].includes(action)){
-          const recovering=mode==="reset";
-          pending={email:data.email,challenge:result.challenge};
-          $("baynanaVerificationTitle").textContent=recovering?"أدخل رمز استعادة كلمة المرور":"فعّل حسابك";
-          $("baynanaVerificationMessage").textContent=recovering?"إذا كان البريد مرتبطًا بحساب، سيصلك رمز التحقق على":"أرسلنا رمز التحقق إلى";
-          $("baynanaVerificationEmail").textContent=pending.email;
-          verification.querySelector('[type="submit"]').textContent=recovering?"تحقق من الرمز":"تحقق وادخل اللعبة";
-          credentials.hidden=resetEmailForm.hidden=true;
-          verification.hidden=false;
-          password.value=confirmation.value=code.value="";
-          toggles.forEach(toggle=>showPassword(toggle,false));
-          status.textContent=action==="resend"?"تم إرسال رمز تحقق جديد.":action==="reset-resend"?"تم طلب رمز تحقق جديد.":"";
-          focus=code;
-          return;
-        }
-        if(action==="reset-verify"){
-          resetToken=result.resetToken;
-          verification.hidden=true;
-          resetPasswordForm.hidden=false;
-          status.textContent=code.value="";
-          focus=newPassword;
-          return;
-        }
-        if(action==="reset-password"){
-          email.value=pending.email;
-          selectMode("login",false);
-          status.textContent="تم حفظ كلمة المرور الجديدة. ادخل بها إلى اللعبة.";
-          focus=password;
-          return;
-        }
-        localStorage.setItem("baynanaEmailAccount",result.account);
-        localStorage.setItem("baynanaEmailPlayerName",result.name);
-        if(embedded) parent.postMessage({type:"zamn-email-login"},location.origin);
-        else location.assign("/baynana/");
-      }catch{
-        status.textContent="تعذّر الاتصال بالخادم. حاول مرة ثانية.";
-      }finally{
-        busy=false;
-        buttons.forEach(button=>button.disabled=false);
-        focus?.focus();
-      }
-    }
-
-    register.addEventListener("click",()=>selectMode("register"));
-    login.addEventListener("click",()=>selectMode("login"));
-    forgotPassword.addEventListener("click",()=>selectMode("reset"));
-    resetEmailForm.addEventListener("submit",event=>{
-      event.preventDefault();
-      request("reset-send",{email:resetEmail.value.trim()},"جارٍ طلب رمز التحقق…");
-    });
-    resetPasswordForm.addEventListener("submit",event=>{
-      event.preventDefault();
-      if(newPassword.value!==confirmNewPassword.value){
-        status.textContent=errors.password_mismatch;
-        confirmNewPassword.focus();
-        return;
-      }
-      request("reset-password",{email:pending.email,resetToken,password:newPassword.value,passwordConfirmation:confirmNewPassword.value},"جارٍ حفظ كلمة المرور…");
-    });
-    credentials.addEventListener("submit",event=>{
-      event.preventDefault();
-      const data={email:email.value.trim(),password:password.value};
-      if(mode==="register"){
-        data.name=name.value.trim();
-        if(!data.name){
-          status.textContent=errors.name;
-          name.focus();
-          return;
-        }
-        if(password.value!==confirmation.value){
-          status.textContent=errors.password_mismatch;
-          confirmation.focus();
-          return;
-        }
-        data.passwordConfirmation=confirmation.value;
-      }
-      request(mode,data,mode==="register"?"جارٍ إرسال الرمز…":"جارٍ تسجيل الدخول…");
-    });
-    verification.addEventListener("submit",event=>{
-      event.preventDefault();
-      const entered=normalizeDigits(code.value);
-      if(entered.length!==6){
-        status.textContent="أدخل رمز التحقق المكوّن من ٦ أرقام.";
-        code.focus();
-        return;
-      }
-      request(mode==="reset"?"reset-verify":"verify",{...pending,code:entered},"جارٍ التحقق…");
-    });
-    $("baynanaResendCode").addEventListener("click",()=>request(mode==="reset"?"reset-resend":"resend",pending,"جارٍ طلب رمز جديد…"));
-    selectMode("login",false);
-  }
-
   function init(){
     const loginParams=new URLSearchParams(location.search);
-    if(loginParams.get("section")==="baynana" && loginParams.get("login")==="email"){
-      initBaynanaAccount(loginParams.get("embeddedAccount")==="1");
-      return;
-    }
-    ensureAccountActivationCard();
-    const select=$("countrySelect");
-    countries.forEach((c,i)=>{
-      const o=document.createElement("option");o.value=i;o.textContent=`${c.flag} ${c.name} +${c.code}`;select.appendChild(o);
-    });
-
-    $("homeLogin")?.addEventListener("click",()=>{
-      renderLibrary();
-      showLogin();
-    });
-    if(loginParams.get("login")==="1"){
-      renderLibrary(); showLogin();
-      const clean=new URL(location.href);clean.searchParams.delete("login");history.replaceState(null,"",clean.pathname+clean.search+clean.hash);
-    }
-    $("phoneInput")?.addEventListener("input",(e)=>{
-      const raw=e.target.value;
-      // Keep Arabic/English numerals accepted; strip letters/symbols only.
-      e.target.value=raw.replace(/[^0-9٠-٩۰-۹]/g,"");
-    });
-    $("gameCodeInput")?.addEventListener("input",(e)=>{
-      e.target.value=e.target.value.replace(/[^0-9٠-٩۰-۹]/g,"");
-    });
-    $("accountGameCodeInput")?.addEventListener("input",(e)=>{
-      e.target.value=e.target.value.replace(/[^0-9٠-٩۰-۹]/g,"");
-    });
-    $("accountGameCodeInput")?.addEventListener("keydown",(e)=>{
-      if(e.key==="Enter") activateAccountCode();
-    });
-        $("loginBtn")?.addEventListener("click",login);
-    $("saveNameBtn")?.addEventListener("click",saveName);
-    $("logoutBtn")?.addEventListener("click",logout);
-    $("activateAccountCodeBtn")?.addEventListener("click",activateAccountCode);
-    $("openLibraryBtn")?.addEventListener("click",()=>{
-      renderLibrary();
-      const list=$("ownedGamesInline");
-      if(list) list.scrollIntoView({behavior:"smooth",block:"start"});
-    });
-
-    $("ownedGamesInline")?.addEventListener("click",(e)=>{
-      const link=e.target.closest("a[href]");
-      if(!link)return;
-      const href=link.getAttribute("href");
-      const normalized=(href||"").replace(/\/$/,"")||"/";
-      const game=GAMES.find(g=>gamePath(g).replace(/\/$/,"")===normalized);
-      if(!game)return;
-      e.preventDefault();
-      modal("accountModal",false);
-      history.pushState({},"",href);
-      if(typeof window.openGame==="function"){
-        window.openGame(game,false);
-      }else{
-        window.location.href=href;
-      }
-    });
-    $("verifyCodeBtn")?.addEventListener("click",verifyCode);
-    $("codeBuyBtn")?.addEventListener("click",()=>{ const g=pendingGame||currentGame(); if(g) window.open(g.buyLink,"_blank","noopener"); });
+    $("homeLogin")?.addEventListener("click",()=>openSharedAccount(currentGame()));
+    if(loginParams.get("login")==="1") openSharedAccount(currentGame());
     $("closeGamePlayer")?.addEventListener("click",closePlayer);
     window.addEventListener("popstate",()=>{
       const overlay=$("gamePlayerOverlay");
@@ -785,8 +336,13 @@
     $("gamePlayBtn")?.addEventListener("click",e=>{e.preventDefault();requestPlay(currentGame());},true);
     $("gameTrialBtn")?.addEventListener("click",e=>{e.preventDefault();startTrial(currentGame());},true);
 
-    const accountReady=restoreLogin();
+    let accountReady=restoreLogin();
     accountReady.then(wireVisitorActivity);
+    window.addEventListener("storage",event=>{
+      if(event.key!=="baynanaEmailAccount")return;
+      phone=playerName="";
+      accountReady=restoreLogin();
+    });
     window.ZamnAccount={getCustomer:async()=>{await accountReady;return phone && playerName ? {phone,name:playerName} : null;}};
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init); else init();

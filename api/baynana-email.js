@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
 const admin = require('firebase-admin');
+const { emailPurchaseKey, linkedPhone, purchaseRecoveryAvailable } = require('./_lib/zamn-library');
 const { sign, matches, readSession, isCurrentSession, setSession } = require('./_lib/baynana-email-session');
 
 const scrypt = promisify(crypto.scrypt);
@@ -51,11 +52,11 @@ async function sendCode(email, code, purpose) {
     signal: AbortSignal.timeout(8000),
     body: JSON.stringify({
       email: {
-        subject: title + ' في بيننا تحدّي',
+        subject: title + ' في زامن',
         text: title + ': ' + code + '\nصلاحية الرمز عشر دقائق.',
-        html: Buffer.from('<div dir="rtl">' + title + ' في بيننا تحدّي <strong>' +
+        html: Buffer.from('<div dir="rtl">' + title + ' في زامن <strong>' +
           code + '</strong><p>صلاحية الرمز عشر دقائق.</p></div>').toString('base64'),
-        from: { name: 'بيننا تحدّي', email: sender },
+        from: { name: 'زامن', email: sender },
         to: [{ email }]
       }
     })
@@ -107,8 +108,12 @@ module.exports = async (req, res) => {
       const session = readSession(req);
       if (!session) return reply(401, { error: 'login_required' });
       const db = database();
-      return await isCurrentSession(db, session)
-        ? reply(200, await accountProfile(db, session.id)) : reply(401, { error: 'login_required' });
+      if (!await isCurrentSession(db, session)) return reply(401, { error: 'login_required' });
+      const [profile, phone, available] = await Promise.all([
+        accountProfile(db, session.id), linkedPhone(db, session.id),
+        req.body?.checkPurchaseRecovery ? purchaseRecoveryAvailable(db, session.id) : false
+      ]);
+      return reply(200, { ...profile, phone, purchaseRecovery: available });
     }
     if (!['register', 'resend', 'verify', 'login', 'reset-send', 'reset-resend', 'reset-verify', 'reset-password'].includes(action)) {
       return reply(422, { error: 'action' });
@@ -147,12 +152,15 @@ module.exports = async (req, res) => {
 
     if (action === 'login') {
       if (!(await loginQuota(db, client, id, now)).committed) return reply(429, { error: 'rate' });
-      const { credential, sessionVersion, name: storedName = null } = (await account.get()).val() || {};
+      const { credential, sessionVersion, name: storedName = null, purchaseKey } = (await account.get()).val() || {};
       const hash = await passwordHash(id, password, credential?.salt || '0'.repeat(32));
       if (!matches(hash, credential?.hash) || !matches(credentialProof(id, credential), credential.proof)) {
         return reply(401, { error: 'credentials' });
       }
-      const profile = await accountProfile(db, id, storedName);
+      const [profile] = await Promise.all([
+        accountProfile(db, id, storedName),
+        purchaseKey ? null : account.child('purchaseKey').set(emailPurchaseKey(email))
+      ]);
       setSession(res, id, sessionVersion);
       return reply(200, profile);
     }
@@ -182,7 +190,9 @@ module.exports = async (req, res) => {
 
     if (isVerify) {
       if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return reply(422, { error: 'code' });
-      const profile = isReset ? null : await accountProfile(db, id, null);
+      const [profile, purchaseRecovery] = isReset ? [null, false] : await Promise.all([
+        accountProfile(db, id, null), purchaseRecoveryAvailable(db, id)
+      ]);
       const token = isReset ? crypto.randomBytes(32).toString('hex') : null;
       let grantHash;
       const result = await account.transaction(current => {
@@ -200,7 +210,10 @@ module.exports = async (req, res) => {
           const { reset, ...active } = current;
           return { ...active, resetGrant: { hash: grantHash, expiresAt: Date.now() + 10 * minute } };
         }
-        const active = { credential: { ...credential, proof: credentialProof(id, credential) }, verifiedAt: now };
+        const active = {
+          credential: { ...credential, proof: credentialProof(id, credential) },
+          purchaseKey: emailPurchaseKey(email), offersPurchaseRecovery: true, verifiedAt: now
+        };
         if (pending.name) active.name = pending.name;
         return active;
       });
@@ -212,7 +225,7 @@ module.exports = async (req, res) => {
       }
       if (!result.committed || !result.snapshot.child('credential').exists()) return reply(422, { error: 'code' });
       setSession(res, id);
-      return reply(200, { ...profile, name: result.snapshot.child('name').val() || profile.name });
+      return reply(200, { ...profile, name: result.snapshot.child('name').val() || profile.name, purchaseRecovery });
     }
 
     if (!process.env.SENDPULSE_API_KEY) return reply(503, { error: 'unavailable' });

@@ -18,3 +18,8 @@ BAYNANA EMAIL ACCOUNTS
 - In Firebase Realtime Database, keep baynanaEmailAuth, baynanaEmailLoginQuota, baynanaEmailHourlyQuota, and baynanaEmailPlayers accessible only through the Admin SDK. Review ancestor read and write rules, which also grant access to descendants. Keep existing rules for other site features when deploying.
 - Password recovery for verified accounts sends a separate email code. After verification, the player sets and confirms a new password, then signs in again. Recovery revokes previous sessions.
 - Signed-in Baynana rounds are saved under baynanaEmailPlayers/{account ID}/rounds. Existing rounds from the same email account on a device sync when that account opens the game. Zamn store purchases remain in customers/{phone}/purchases and unlock the library for that phone number. The Baynana packages page currently has no checkout.
+
+SHARED ZAMN ACCOUNT
+- The email session works across Zamn Games and Baynana on the same origin. Existing Baynana credentials and round history use their current database paths and session secret.
+- Purchase recovery is offered after verifying a newly registered email. The player can enter the old phone number or skip. An authenticated account can recover only when a completed order appears under both the verified email and the entered phone. Successful recovery or skipping is final for that account, and a recovered phone cannot be claimed by another email account. Phone-only orders without a matching email record can still be activated through their purchase code.
+- Keep zamnPurchaseLinks, zamnPurchaseRecoveryQuota, emailPurchasesV1 and the existing Baynana account nodes private in Realtime Database rules. Existing verified phone links continue to load their legacy libraries.

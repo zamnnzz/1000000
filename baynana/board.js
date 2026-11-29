@@ -116,7 +116,7 @@ function renderHistory(message) {
         action.disabled = true;
         const loaded = await window.loadBaynanaRound(async () => {
           if (!current.session.questionIds) {
-            const phone = (localStorage.getItem('baynanaEmailAccount') || localStorage.getItem('playerPhone'));
+            const phone = localStorage.getItem('baynanaEmailAccount');
             const previousIds = phone ? await window.BaynanaAvailability.usedQuestions(phone) : undefined;
             window.assignBaynanaRound(current.session, previousIds);
           }
@@ -862,4 +862,8 @@ window.addEventListener('storage', event => {
 });
 window.addEventListener('online', syncSavedRounds);
 syncSavedRounds();
+if (new URLSearchParams(location.search).get('history') === '1') {
+  window.openCategorySetup({ fresh: true });
+  window.showBaynanaHistory(true);
+}
 })();

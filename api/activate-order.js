@@ -1,6 +1,7 @@
 const {trackingUpdates}=require('./_lib/activation-tracking');
 const {CODES,BUNDLES}=require('./_lib/activation-catalog');
 const admin = require("firebase-admin");
+const {emailPurchaseKey,normalizePurchasePhone}=require("./_lib/zamn-library");
 
 const PRODUCT_GAMES = {"1786902649":["506070"],"769912795":["1950"],"1919105503":["116677"],"1743830549":["20026"],"1190070368":["20066"],"1311241515":["19009"],"2017869223":["140004"],"932315838":["119900"],"1490828167":["191909"],"967171060":["109010"],"513710394":["203040"],"893537775":["1950","116677","191909","140004","20066","19009","119900"],"1029842905":["191909","20066","19009","20026"],"1738957153":["1950","116677"],"130244934":["1950","116677","140004","119900"],"1077969731":["224433"]};
 
@@ -31,14 +32,6 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-function normalizePhone(value) {
-  let phone = String(value || "").replace(/[^0-9]/g, "");
-  if (phone.startsWith("00")) phone = phone.slice(2);
-  if (phone.startsWith("05") && phone.length === 10) phone = "966" + phone.slice(1);
-  if (phone.startsWith("5") && phone.length === 9) phone = "966" + phone;
-  return phone;
-}
-
 function gamesForItem(item) {
   const productId = String(item?.product?.id || item?.product_id || "");
   if (PRODUCT_GAMES[productId]) return PRODUCT_GAMES[productId];
@@ -66,8 +59,8 @@ module.exports = async function activateOrder(req, res) {
   const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
   if (body.status !== "completed") return send(res, 422, { ok: false, error: "order_not_completed" });
 
-  const phone = normalizePhone(body.phone);
-  if (phone.length < 10 || phone.length > 15) return send(res, 422, { ok: false, error: "invalid_phone" });
+  const phone = normalizePurchasePhone(body.phone);
+  if (!phone) return send(res, 422, { ok: false, error: "invalid_phone" });
 
   const items = Array.isArray(body.items) ? body.items : [];
   const gameCodes = [...new Set(items.flatMap(gamesForItem))];
@@ -84,6 +77,8 @@ module.exports = async function activateOrder(req, res) {
     source: "salla",
     activatedAt: admin.database.ServerValue.TIMESTAMP
   };
+  const emailKey = emailPurchaseKey(body.email) || emailPurchaseKey(body.customer?.email);
+  if (emailKey) updates[`emailPurchasesV1/${emailKey}/${orderId}`] = { gameCodes };
   const subjects=[];
   for(const item of items){
     const productId=String(item?.product?.id||item?.product_id||'');
