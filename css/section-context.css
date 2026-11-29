@@ -7,19 +7,3 @@ html.challenge-auth #accountModal .player-login-header,html.challenge-context bo
 .zamn-header-brand .baynana-header-logo>span{font-size:23px}
 .zamn-header-brand .baynana-header-logo>strong{font-family:inherit;font-size:25px;font-weight:400;line-height:.82;color:#bb92dc}
 @media(max-width:760px){.zamn-header-brand .baynana-header-logo{height:32px;width:90px}.zamn-header-brand .baynana-header-logo>span{font-size:20px}.zamn-header-brand .baynana-header-logo>strong{font-size:22px}}
-
-html.baynana-account-is-open {
-  background: #fff4dc;
-  overflow: hidden;
-  overscroll-behavior: none;
-}
-
-.baynana-account-frame {
-  position: fixed;
-  inset: var(--baynana-auth-top, 0px) 0 auto;
-  width: 100%;
-  height: var(--baynana-auth-height, 100dvh);
-  z-index: 9000;
-  border: 0;
-  background: #fff4dc;
-}

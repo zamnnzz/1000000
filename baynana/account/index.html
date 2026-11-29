@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f39c64">
   <meta name="robots" content="noindex,nofollow">
   <title>حسابي | زامن</title>
@@ -12,36 +12,33 @@
       document.documentElement.classList.add('zamn-account-context');
       document.querySelector('meta[name="theme-color"]').content = '#51258f';
       document.querySelector('link[rel="icon"]').href = '/favicon.png';
-      const font = document.createElement('link');
-      font.rel = 'stylesheet';
-      font.media = 'print';
-      font.addEventListener('load', () => { font.media = 'all'; }, { once: true });
-      font.href = 'https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap';
-      document.head.append(font);
     }
   </script>
-  <link rel="stylesheet" href="/css/section-nav.css?v=9b92cf54f6a4">
-  <link rel="stylesheet" href="./account.css?v=193-zamn-site-account">
+  <link rel="stylesheet" href="./account.css?v=193-shared-form">
   <script defer src="./dashboard.js?v=193-zamn-site-account"></script>
-  <script defer src="./account.js?v=193-zamn-site-account"></script>
+  <script defer src="./account.js?v=193-shared-form"></script>
 </head>
 <body>
-<header class="zamn-site-header zamn-account-header" id="zamnAccountHeader">
-  <div class="zamn-header-inner">
-    <a class="zamn-header-brand" href="/" aria-label="ألعاب زامن — الرئيسية">
-      <img src="/favicon.png" width="38" height="38" alt="" loading="lazy" decoding="async">
-      <strong>زامن</strong>
-    </a>
-    <nav class="zamn-section-nav zamn-home-switch" aria-label="اختر بين ألعاب زامن وبيننا تحدّي">
-      <a class="is-active" href="/" aria-current="true"><strong>ألعاب زامن</strong></a>
+<header class="account-header" id="zamnAccountHeader">
+  <div class="account-header-inner">
+    <a id="zamnAccountBack" class="account-back" href="/"><span aria-hidden="true">→</span> رجوع</a>
+    <nav class="account-section-nav" aria-label="أقسام الموقع">
+      <span aria-current="true">ألعاب زامن</span>
       <a href="/baynana/"><strong>بيننا تحدّي</strong></a>
     </nav>
-    <a id="zamnAccountBack" class="zamn-header-login" href="/">رجوع&nbsp;←</a>
+    <span class="account-brand">
+      <strong>ألعاب زامن</strong>
+      <img src="/favicon.png" width="38" height="38" alt="" decoding="async">
+    </span>
   </div>
 </header>
 <header class="account-header" id="baynanaAccountHeader">
-  <a id="baynanaAccountBack" class="account-back" href="/baynana/">← رجوع</a>
-  <img id="sharedAccountLogo" src="/baynana/assets/baynana-wordmark-v2.webp" alt="بيننا تحدّي" width="142" height="76" loading="lazy" decoding="async">
+  <div class="account-header-inner">
+    <a id="baynanaAccountBack" class="account-back" href="/baynana/"><span aria-hidden="true">→</span> رجوع</a>
+    <span class="account-brand">
+      <img id="sharedAccountLogo" src="/baynana/assets/baynana-wordmark-v2.webp" alt="بيننا تحدّي" width="142" height="52" decoding="async">
+    </span>
+  </div>
 </header>
 <main class="account-content">
 <section class="account-card" id="baynanaEmailStage">
@@ -62,39 +59,39 @@
 <h3 id="baynanaCredentialsTitle">تسجيل الدخول</h3>
 <div id="baynanaNameField" hidden>
 <label for="baynanaPlayerName">اسم اللاعب</label>
-<input class="account-input" id="baynanaPlayerName" name="name" type="text" dir="auto" autocomplete="name" maxlength="40" disabled>
+<input class="account-input" id="baynanaPlayerName" name="name" type="text" dir="auto" autocomplete="name" enterkeyhint="next" maxlength="40" disabled>
 </div>
 <label for="baynanaPlayerEmail">البريد الإلكتروني</label>
-<input class="account-input" id="baynanaPlayerEmail" name="email" type="email" dir="ltr" autocomplete="username" maxlength="254" required>
+<input class="account-input" id="baynanaPlayerEmail" name="email" type="email" dir="ltr" autocomplete="username" enterkeyhint="next" maxlength="254" required>
 <div class="baynana-password-label">
 <label for="baynanaPassword">كلمة المرور</label>
 <button class="baynana-account-link" type="button" id="baynanaForgotPassword">نسيت كلمة المرور؟</button>
 </div>
 <div class="baynana-password-field">
-<input class="account-input" id="baynanaPassword" name="password" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" autocomplete="current-password" minlength="8" maxlength="128" required>
+<input class="account-input" id="baynanaPassword" name="password" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" autocomplete="current-password" enterkeyhint="go" minlength="8" maxlength="128" required>
 <button class="baynana-password-toggle" type="button" aria-label="إظهار كلمة المرور" aria-controls="baynanaPassword" data-field-label="كلمة المرور"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#baynana-eye-open"/></svg></button>
 </div>
 <div id="baynanaPasswordConfirmation" hidden>
 <p class="account-help" id="baynanaPasswordHint">استخدم ٨ أحرف على الأقل.</p>
 <label for="baynanaConfirmPassword">تأكيد كلمة المرور</label>
 <div class="baynana-password-field">
-<input class="account-input" id="baynanaConfirmPassword" name="passwordConfirmation" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" autocomplete="new-password" minlength="8" maxlength="128" disabled>
+<input class="account-input" id="baynanaConfirmPassword" name="passwordConfirmation" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" autocomplete="new-password" enterkeyhint="send" minlength="8" maxlength="128" disabled>
 <button class="baynana-password-toggle" type="button" aria-label="إظهار تأكيد كلمة المرور" aria-controls="baynanaConfirmPassword" data-field-label="تأكيد كلمة المرور"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#baynana-eye-open"/></svg></button>
 </div>
 </div>
-<button class="account-submit" type="submit" disabled>دخول اللعبة</button>
+<button class="account-submit" type="submit" disabled>تسجيل الدخول</button>
 </form>
 <form method="post" action="/api/baynana-email" id="baynanaResetEmailForm" hidden>
 <h3>إعادة تعيين كلمة المرور</h3>
 <label for="baynanaResetEmail">البريد الإلكتروني للحساب</label>
-<input class="account-input" id="baynanaResetEmail" name="email" type="email" dir="ltr" autocomplete="username" maxlength="254" required>
+<input class="account-input" id="baynanaResetEmail" name="email" type="email" dir="ltr" autocomplete="username" enterkeyhint="send" maxlength="254" required>
 <button class="account-submit" type="submit" disabled>إرسال رمز التحقق</button>
 </form>
 <form method="post" action="/api/baynana-email" id="baynanaEmailCodeStage" hidden>
 <h3 id="baynanaVerificationTitle">فعّل حسابك</h3>
 <p class="account-help"><span id="baynanaVerificationMessage">أرسلنا رمز التحقق إلى</span> <bdi id="baynanaVerificationEmail"></bdi>.</p>
 <label for="baynanaEmailCode">رمز التحقق</label>
-<input class="account-input" id="baynanaEmailCode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" required>
+<input class="account-input" id="baynanaEmailCode" name="code" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="go" maxlength="6" dir="ltr" required>
 <button class="account-submit" type="submit" disabled>تحقق وادخل اللعبة</button>
 <button type="button" id="baynanaResendCode">إعادة إرسال الرمز</button>
 </form>
@@ -102,13 +99,13 @@
 <h3>اختر كلمة مرور جديدة</h3>
 <label for="baynanaNewPassword">كلمة المرور الجديدة</label>
 <div class="baynana-password-field">
-<input class="account-input" id="baynanaNewPassword" name="password" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" autocomplete="new-password" minlength="8" maxlength="128" aria-describedby="baynanaNewPasswordHint" required>
+<input class="account-input" id="baynanaNewPassword" name="password" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" autocomplete="new-password" enterkeyhint="next" minlength="8" maxlength="128" aria-describedby="baynanaNewPasswordHint" required>
 <button class="baynana-password-toggle" type="button" aria-label="إظهار كلمة المرور الجديدة" aria-controls="baynanaNewPassword" data-field-label="كلمة المرور الجديدة"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#baynana-eye-open"/></svg></button>
 </div>
 <p class="account-help" id="baynanaNewPasswordHint">استخدم ٨ أحرف على الأقل.</p>
 <label for="baynanaConfirmNewPassword">تأكيد كلمة المرور الجديدة</label>
 <div class="baynana-password-field">
-<input class="account-input" id="baynanaConfirmNewPassword" name="passwordConfirmation" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" autocomplete="new-password" minlength="8" maxlength="128" required>
+<input class="account-input" id="baynanaConfirmNewPassword" name="passwordConfirmation" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" dir="ltr" autocomplete="new-password" enterkeyhint="done" minlength="8" maxlength="128" required>
 <button class="baynana-password-toggle" type="button" aria-label="إظهار تأكيد كلمة المرور الجديدة" aria-controls="baynanaConfirmNewPassword" data-field-label="تأكيد كلمة المرور الجديدة"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#baynana-eye-open"/></svg></button>
 </div>
 <button class="account-submit" type="submit" disabled>حفظ كلمة المرور</button>

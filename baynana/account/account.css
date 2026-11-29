@@ -1,4 +1,19 @@
 :root {
+  --account-header: linear-gradient(105deg, #efa36b, #f39960);
+  --account-header-ink: #2c1537;
+  --account-header-line: #2c153740;
+  --account-panel: #fffbf2;
+  --account-line: #d6bfdc;
+  --account-field: #fffaf0;
+  --account-field-line: #af94b7;
+  --account-muted: #634973;
+  --account-link: #67447a;
+  --account-soft: #f5e8ed;
+  --account-selected: #ead8f4;
+  --account-focus: #78518a;
+  --account-button: #392142;
+  --account-button-hover: #50365c;
+  --account-button-ink: #fff4dc;
   background: #fff4dc;
   color: #2c1537;
   font: 16px/1.45 system-ui, sans-serif;
@@ -11,53 +26,102 @@ body { margin: 0; }
 [hidden] { display: none !important; }
 
 .account-header {
-  position: relative;
-  display: grid;
-  place-items: center;
-  padding: calc(14px + env(safe-area-inset-top)) 76px 14px;
-  background: #f39c64;
-  border-radius: 0 0 26px 26px;
+  background: var(--account-header);
+  color: var(--account-header-ink);
 }
 
-.account-header img {
-  display: block;
-  width: min(142px, 100%);
-  height: 72px;
-  object-fit: contain;
+.account-header-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  width: min(100%, 1240px);
+  margin-inline: auto;
+  padding: calc(10px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    10px max(16px, env(safe-area-inset-left));
 }
+
+.account-brand {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  font-size: clamp(1rem, 4vw, 1.25rem);
+  white-space: nowrap;
+}
+
+.account-brand img { display: block; object-fit: contain; border-radius: 10px; }
 
 .account-back {
-  position: absolute;
-  inset-block-start: calc(14px + env(safe-area-inset-top));
-  inset-inline-start: max(12px, env(safe-area-inset-right));
-  display: inline-grid;
-  place-items: center;
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 44px;
-  padding: 0 9px;
-  border: 1px solid #50365c45;
-  border-radius: 10px;
-  background: #fff4dc55;
-  color: #2c1537;
+  padding: 0 12px;
+  border: 1px solid var(--account-header-line);
+  border-radius: 999px;
+  background: #ffffff14;
+  color: inherit;
   font-size: .83rem;
   font-weight: 700;
   text-decoration: none;
+}
+
+.account-section-nav {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--account-header-line);
+  border-radius: 999px;
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.account-section-nav > * {
+  padding: 8px 16px;
+  border-radius: inherit;
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+}
+
+.account-section-nav :is([aria-current], a:hover) { background: #ffffff22; }
+#zamnAccountHeader, .zamn-account-context #baynanaAccountHeader { display: none; }
+.zamn-account-context #zamnAccountHeader { display: block; }
+body:has(#sharedAccountDashboard[hidden]) .account-section-nav { display: none; }
+
+@media (max-width: 760px) {
+  .account-header-inner { grid-template-columns: minmax(0, 1fr) auto; }
+  .account-brand { grid-column: 2; }
+  .account-section-nav { grid-column: 1 / -1; grid-row: 2; }
+  .account-section-nav > * { flex: 1; }
 }
 
 .account-content {
   width: min(100%, 540px);
   margin-inline: auto;
   padding: clamp(12px, 3.5vw, 32px) max(14px, env(safe-area-inset-right))
-    calc(28px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    calc(28px + env(safe-area-inset-bottom) + var(--keyboard-space, 0px)) max(14px, env(safe-area-inset-left));
 }
 
 .account-card {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   padding: clamp(14px, 4vw, 28px);
-  border: 1px solid #d6bfdc;
-  border-radius: 22px;
-  background: #fffbf2;
-  box-shadow: 0 6px 0 #e8d5ed;
+  border: 1px solid var(--account-line);
+  border-radius: 20px;
+  background: var(--account-panel);
+  box-shadow: 0 3px 14px #2b144a0d;
 }
 
 .account-card form, #baynanaNameField, #baynanaPasswordConfirmation {
@@ -66,9 +130,9 @@ body { margin: 0; }
   min-width: 0;
 }
 
-.account-card h3 { margin: 0 0 4px; font-size: 1.35rem; }
+.account-card h3 { margin: 0 0 4px; font-size: 1.35rem; font-weight: 800; }
 .account-card label { font-weight: 700; }
-.account-help { margin: 3px 0; color: #634973; font-size: .9rem; overflow-wrap: anywhere; }
+.account-help { margin: 3px 0; color: var(--account-muted); font-size: .9rem; overflow-wrap: anywhere; }
 #baynanaEmailStatus:empty { display: none; }
 
 .account-input {
@@ -76,9 +140,9 @@ body { margin: 0; }
   min-width: 0;
   height: 48px;
   padding: 0 12px;
-  border: 1px solid #af94b7;
+  border: 1px solid var(--account-field-line);
   border-radius: 12px;
-  background: #fffaf0;
+  background: var(--account-field);
   color: inherit;
   font: inherit;
   font-size: 16px;
@@ -86,38 +150,50 @@ body { margin: 0; }
 
 .account-card button { font: inherit; font-weight: 700; cursor: pointer; }
 .account-card button:disabled { cursor: default; opacity: .66; }
-:where(.account-card, .account-header) :focus-visible { outline: 2px solid #78518a; outline-offset: 2px; }
+:where(.account-card, .account-header) :focus-visible { outline: 2px solid var(--account-focus); outline-offset: 2px; }
+.account-header :focus-visible { outline-color: currentColor; }
+.account-input:focus { outline: 2px solid var(--account-focus); outline-offset: 2px; }
 
 .baynana-email-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--account-soft);
 }
 
 .baynana-email-options button, #baynanaResendCode {
   min-height: 44px;
-  border: 1px solid #af94b7;
-  border-radius: 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
   padding: 6px 8px;
-  background: #fffaf0;
-  color: #50365c;
+  background: transparent;
+  color: var(--account-muted);
 }
 
-.baynana-email-options button[aria-pressed="true"] { background: #ead8f4; border-color: #78518a; color: #2c1537; }
-#baynanaResendCode { justify-self: start; margin-top: 6px; }
+.baynana-email-options button[aria-pressed="true"] {
+  background: var(--account-panel);
+  border-color: var(--account-line);
+  color: var(--account-link);
+  box-shadow: 0 2px 5px #35135710;
+}
+
+#baynanaResendCode { justify-self: start; margin-top: 6px; border-color: var(--account-line); }
 
 .account-submit {
   min-height: 48px;
   margin-top: 8px;
-  border: 1px solid #2c1537;
+  border: 1px solid var(--account-button);
   border-radius: 12px;
-  background: #2c1537;
-  color: #fff4dc;
-  box-shadow: 0 4px 0 #b58bc9;
+  background: var(--account-button);
+  color: var(--account-button-ink);
 }
 
+.account-submit:hover:not(:disabled) { background: var(--account-button-hover); }
+
 .baynana-password-label { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; }
-.account-card .baynana-account-link { min-height: 44px; padding: 0; border: 0; background: transparent; color: #67447a; font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
+.account-card .baynana-account-link { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--account-link); font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
 .baynana-password-field { position: relative; }
 .baynana-password-field input { padding-left: 52px; }
 .baynana-password-toggle {
@@ -131,16 +207,11 @@ body { margin: 0; }
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #67447a;
+  color: var(--account-link);
 }
-.baynana-password-toggle:active { background: #ead8f4; }
+.baynana-password-toggle:active { background: var(--account-selected); }
 .baynana-icon-definitions { position: absolute; }
 .baynana-password-toggle svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-
-@media (max-width: 600px), (max-height: 440px) {
-  .account-header { padding-block: calc(8px + env(safe-area-inset-top)) 8px; }
-  .account-header img { height: 56px; }
-}
 
 .account-dashboard, .account-sections { display: grid; gap: 16px; }
 .account-content:has(.account-dashboard:not([hidden])) { width: min(100%, 700px); }
@@ -157,13 +228,14 @@ body { margin: 0; }
   min-height: 44px;
   place-items: center;
   padding: 6px 12px;
-  border: 1px solid #af94b7;
+  border: 1px solid var(--account-field-line);
   border-radius: 12px;
-  background: #fffaf0;
-  color: #50365c;
+  background: var(--account-panel);
+  color: var(--account-link);
   font-weight: 700;
   text-decoration: none;
 }
+.account-secondary:hover { background: var(--account-soft); }
 .account-games, .account-rounds { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .account-games { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
 .account-games a {
@@ -183,9 +255,6 @@ body { margin: 0; }
 .account-code-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .account-code-row button { margin: 0 0 4px; padding: 0 12px; }
 
-.zamn-account-header, .zamn-account-context #baynanaAccountHeader { display: none; }
-.zamn-account-context .zamn-account-header { display: block; }
-
 .zamn-account-context {
   --zamn-ink: #321557;
   --zamn-muted: #655773;
@@ -194,33 +263,28 @@ body { margin: 0; }
   --zamn-line: #e7dbf5;
   --zamn-brand: #6d28d9;
   --zamn-soft: #f5edff;
+  --account-header: linear-gradient(105deg, #6b39bd, #48217f);
+  --account-header-ink: #fff;
+  --account-header-line: #ffffff50;
+  --account-panel: var(--zamn-paper);
+  --account-line: var(--zamn-line);
+  --account-field: #fcfaff;
+  --account-field-line: #dcd0e8;
+  --account-muted: var(--zamn-muted);
+  --account-link: #4b2478;
+  --account-soft: #f5f0fa;
+  --account-selected: var(--zamn-soft);
+  --account-focus: #6d28d9;
+  --account-button: var(--zamn-brand);
+  --account-button-hover: #4d237c;
+  --account-button-ink: #fff;
   background: var(--zamn-background);
   color: var(--zamn-ink);
-  font-family: Tajawal, Tahoma, Arial, sans-serif;
-  line-height: 1.55;
 }
 
-.zamn-account-header .zamn-header-inner {
-  padding-top: calc(12px + env(safe-area-inset-top));
-  padding-right: max(18px, env(safe-area-inset-right));
-  padding-left: max(18px, env(safe-area-inset-left));
-}
-.zamn-account-header .zamn-header-brand:hover { color: #f3e6ff; }
-.zamn-account-header #zamnAccountBack { min-height: 44px; }
-
-.zamn-account-context .account-content { padding-top: clamp(24px, 5vw, 54px); }
 .zamn-account-context .account-content:has(.account-dashboard:not([hidden])) { width: min(100%, 1240px); }
 .zamn-account-context .account-dashboard,
 .zamn-account-context .account-sections { gap: clamp(16px, 3vw, 24px); }
-
-.zamn-account-context .account-card {
-  gap: 16px;
-  padding: clamp(16px, 3vw, 28px);
-  border-color: var(--zamn-line);
-  border-radius: 20px;
-  background: var(--zamn-paper);
-  box-shadow: 0 3px 14px #2b144a08;
-}
 
 .zamn-account-context .dashboard-profile {
   padding: clamp(20px, 4vw, 38px);
@@ -234,39 +298,9 @@ body { margin: 0; }
   line-height: 1.15;
 }
 .zamn-account-context .dashboard-profile p { color: #f4e9ff; }
-.zamn-account-context :is(.account-card h2, .account-card h3, .dashboard-profile h1) { font-weight: 900; }
+.zamn-account-context :is(.account-card h2, .dashboard-profile h1) { font-weight: 900; }
 .zamn-account-context #sharedAccountName { font-size: 1.075rem; }
 .zamn-account-context .account-card h2 { font-size: clamp(1.25rem, 2.8vw, 1.55rem); }
-.zamn-account-context .account-help { color: var(--zamn-muted); }
-
-.zamn-account-context .account-secondary {
-  border-color: #dfd2ed;
-  border-radius: 11px;
-  background: var(--zamn-paper);
-  color: #4b2478;
-  font-size: .94rem;
-}
-.zamn-account-context .account-secondary:hover { background: var(--zamn-soft); }
-.zamn-account-context .account-input { border-color: #dcd0e8; background: #fcfaff; }
-.zamn-account-context .account-submit {
-  border-color: var(--zamn-brand);
-  background: var(--zamn-brand);
-  box-shadow: none;
-  color: #fff;
-}
-.zamn-account-context .account-submit:hover:not(:disabled) { background: #4d237c; }
-.zamn-account-context .baynana-email-options { padding: 4px; border-radius: 14px; background: #f5f0fa; }
-.zamn-account-context .baynana-email-options button {
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--zamn-muted);
-}
-.zamn-account-context .baynana-email-options button[aria-pressed='true'] {
-  border-color: var(--zamn-line);
-  background: #fff;
-  color: #4b2478;
-  box-shadow: 0 2px 5px #35135710;
-}
 
 .zamn-account-context #zamnAccountSection,
 .zamn-account-context #baynanaAccountSection { grid-template-columns: minmax(0, 1fr) auto; }
@@ -317,8 +351,6 @@ body { margin: 0; }
 }
 
 @media (max-width: 510px) {
-  .zamn-account-header .zamn-header-inner { gap: 8px 12px; }
-  .zamn-account-context .account-content { padding-top: 18px; }
   .zamn-account-context #zamnAccountSection,
   .zamn-account-context #baynanaAccountSection { grid-template-columns: 1fr; }
   .zamn-account-context .account-sections > section > a { grid-column: 1; grid-row: auto; }

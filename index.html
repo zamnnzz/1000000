@@ -8,8 +8,7 @@
   const params = new URLSearchParams(location.search);
   if (params.get("section") !== "baynana") return;
   if (params.get("login") === "email") {
-    const embedded = params.get("embeddedAccount") === "1";
-    location.replace("/baynana/account/" + (embedded ? "?embeddedAccount=1" : ""));
+    location.replace("/baynana/account/");
   } else {
     document.documentElement.classList.add("challenge-context");
   }
@@ -67,7 +66,7 @@
 </style>
 
 <link rel="stylesheet" href="/css/section-nav.css?v=9b92cf54f6a4">
-<link rel="stylesheet" href="/css/section-context.css?v=193-fast-login"><script defer src="/js/section-context.js?v=193-shared-account"></script><link rel="stylesheet" href="/css/baynana-promo.css?v=15"></head>
+<link rel="stylesheet" href="/css/section-context.css?v=193-account-typing"><script defer src="/js/section-context.js?v=193-account-typing"></script><link rel="stylesheet" href="/css/baynana-promo.css?v=15"></head>
 <body>
 <header class="zamn-site-header"><div class="zamn-header-inner"><a class="zamn-header-brand" href="/" aria-label="زامن"><img src="/favicon.png" alt="" width="38" height="38"><strong>زامن</strong></a><div class="zamn-experience-switch"><span class="experience-switch-label">اختر تجربتك</span><nav class="zamn-section-nav zamn-home-switch" aria-label="اختر بين ألعاب زامن وبيننا تحدي"><a href="/" class="is-active" aria-current="true"><span class="experience-choice-text"><strong>ألعاب زامن</strong></span></a><a href="/baynana/" class="baynana-nav-link"><span class="experience-choice-text"><strong>بيننا تحدّي</strong></span><span class="baynana-new-badge"><span aria-hidden="true">✦</span> جديد</span></a></nav></div><button class="login-float" id="homeLogin" type="button">تسجيل الدخول <span aria-hidden="true"><span class="z-icon z-icon-game" aria-hidden="true"></span></span></button></div></header>
 

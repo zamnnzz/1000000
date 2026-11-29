@@ -2,51 +2,13 @@
   const params = new URLSearchParams(location.search);
   const isGame = location.pathname.startsWith('/baynana');
   if (!isGame && params.get('section') !== 'baynana') return;
+  if (isGame && params.get('account') === '1') {
+    location.replace('/baynana/account/');
+    return;
+  }
   const accountKey = 'baynanaEmailAccount';
   const nameKey = 'baynanaEmailPlayerName';
-  let closeAccount;
   document.documentElement.classList.add('challenge-context');
-  window.addEventListener('message', event => {
-    const frame = document.getElementById('baynanaAccountFrame');
-    if (!frame || event.origin !== location.origin || event.source !== frame.contentWindow) return;
-    if (event.data?.type === 'zamn-close-account') closeAccount?.();
-  });
-
-  function openAccount(link) {
-    if (document.getElementById('baynanaAccountFrame')) return;
-    const frame = document.createElement('iframe');
-    frame.id = 'baynanaAccountFrame';
-    frame.className = 'baynana-account-frame';
-    frame.title = 'حسابي في بيننا تحدّي';
-    frame.src = '/baynana/account/?embeddedAccount=1';
-    const viewport = window.visualViewport;
-    const listeners = new AbortController();
-    let resizeFrame;
-    function fitAccount() {
-      frame.style.setProperty('--baynana-auth-top', (viewport?.offsetTop || 0) + 'px');
-      frame.style.setProperty('--baynana-auth-height', (viewport?.height || window.innerHeight) + 'px');
-    }
-    function scheduleFit() {
-      cancelAnimationFrame(resizeFrame);
-      resizeFrame = requestAnimationFrame(fitAccount);
-    }
-    const options = { passive: true, signal: listeners.signal };
-    viewport?.addEventListener('resize', scheduleFit, options);
-    viewport?.addEventListener('scroll', scheduleFit, options);
-    window.addEventListener('resize', scheduleFit, options);
-    document.documentElement.classList.add('baynana-account-is-open');
-    fitAccount();
-    document.body.append(frame);
-    frame.focus({ preventScroll: true });
-    closeAccount = () => {
-      listeners.abort();
-      cancelAnimationFrame(resizeFrame);
-      frame.remove();
-      document.documentElement.classList.remove('baynana-account-is-open');
-      closeAccount = undefined;
-      link.focus({ preventScroll: true });
-    };
-  }
 
   async function request(action) {
     const controller = new AbortController();
@@ -100,13 +62,8 @@
     window.addEventListener('storage', event => {
       if (event.key === accountKey) render();
     });
+    window.addEventListener('pageshow', render);
     syncSession();
-    if (params.get('account') === '1') openAccount(link);
-    link.addEventListener('click', event => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      openAccount(link);
-    });
   }
 
   function init() {
@@ -147,7 +104,7 @@
       }
       if (link.classList.contains('legal-home')) link.href = '/baynana/';
       if (link.matches('.zamn-header-login, .unified-header-login')) {
-        link.href = isGame ? '/baynana/account/' : '/baynana/?account=1';
+        link.href = '/baynana/account/';
         if (isGame) wireAccount(link);
       }
     });

@@ -2,8 +2,8 @@
   "use strict";
   const $=id=>document.getElementById(id);
   const params=new URLSearchParams(location.search);
-  const embedded=parent!==window && params.get("embeddedAccount")==="1";
   const zamn=params.get("section")==="zamn";
+  const content=document.querySelector(".account-content");
   const dashboard=$("sharedAccountDashboard");
   const recovery=$("recoverPurchases");
   const recoveryForm=$("purchaseRecoveryPhone");
@@ -52,18 +52,25 @@
   let resetToken;
   let busy=false;
   let revision=0;
+  let formStarted=false;
+  stage.addEventListener("focusin",()=>{ formStarted=true; },{once:true});
 
-  const back=$(zamn?"zamnAccountBack":"baynanaAccountBack");
   if(zamn){
     $("sharedAccountSections").prepend($("zamnAccountSection"));
   }else{
     $("sharedAccountSections").prepend($("baynanaAccountSection"));
-  }
-  if(embedded){
-    back.addEventListener("click",event=>{
-      event.preventDefault();
-      parent.postMessage({type:"zamn-close-account"},location.origin);
-    });
+    if(document.referrer){
+      const source=new URL(document.referrer);
+      if(source.origin===location.origin && source.pathname==="/baynana/" && !source.searchParams.has("account")){
+        const back=$("baynanaAccountBack");
+        if(source.searchParams.get("history")==="1") back.href="/baynana/?history=1";
+        back.addEventListener("click",event=>{
+          if(history.length<=1 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          history.back();
+        });
+      }
+    }
   }
 
   function showPassword(toggle,visible){
@@ -80,25 +87,76 @@
     toggle.addEventListener("click",()=>showPassword(toggle,field.type==="password"));
   });
 
-  let focusFrame;
-  function keepFocusedFieldVisible(){
-    cancelAnimationFrame(focusFrame);
-    focusFrame=requestAnimationFrame(()=>{
-      const input=document.activeElement;
-      if(!input?.matches(".account-content input")) return;
-      const field=input.getBoundingClientRect();
-      const viewport=window.visualViewport;
-      const top=viewport?.offsetTop||0;
-      const bottom=top+(viewport?.height||window.innerHeight);
-      if(field.bottom>bottom-18) window.scrollBy({top:field.bottom-bottom+18,behavior:"instant"});
-      else if(field.top<top+12) window.scrollBy({top:field.top-top-12,behavior:"instant"});
-    });
+  const viewport=window.visualViewport;
+  let viewportWidth=window.innerWidth;
+  let fullHeight=viewport?.height??window.innerHeight;
+  let fieldScrollTimer;
+  let revealRequested=false;
+
+  function revealFocusedField(){
+    const height=viewport?.height??window.innerHeight;
+    const width=window.innerWidth;
+    const field=document.activeElement;
+    const isEditing=field?.matches(".account-input")&&content.contains(field);
+    const isZoomed=viewport&&Math.abs(viewport.scale-1)>.02;
+    const coveredHeight=Math.max(0,document.documentElement.clientHeight-height);
+
+    if(isZoomed){
+      content.style.removeProperty("--keyboard-space");
+      return;
+    }
+    if(width!==viewportWidth){
+      viewportWidth=width;
+      fullHeight=height;
+    }else{
+      fullHeight=Math.max(fullHeight,height);
+    }
+
+    // Some browsers shrink the layout. Others leave part of it under the keyboard.
+    const keyboardOpen=isEditing&&Math.max(fullHeight-height,coveredHeight)>=100;
+    if(keyboardOpen) content.style.setProperty("--keyboard-space",`${Math.ceil(coveredHeight+height/2)}px`);
+    else content.style.removeProperty("--keyboard-space");
+    if(!isEditing || !revealRequested) return;
+
+    const top=viewport?.offsetTop??0;
+    const bounds=field.getBoundingClientRect();
+    const center=(bounds.top+bounds.bottom)/2;
+    const fieldCenter=top+height*.45;
+    const bottom=top+height;
+    let offset=0;
+    if(keyboardOpen&&center>fieldCenter+4) offset=center-fieldCenter;
+    else if(bounds.bottom>bottom) offset=bounds.bottom-bottom+12;
+    else if(bounds.top<top) offset=bounds.top-top-12;
+    if(offset) window.scrollBy({top:offset,behavior:"instant"});
   }
-  window.visualViewport?.addEventListener("resize",keepFocusedFieldVisible,{passive:true});
-  window.addEventListener("resize",keepFocusedFieldVisible,{passive:true});
-  document.querySelector(".account-content").addEventListener("focusin",keepFocusedFieldVisible);
+
+  function scheduleFieldScroll(delay){
+    revealRequested=true;
+    clearTimeout(fieldScrollTimer);
+    fieldScrollTimer=setTimeout(revealFocusedField,delay);
+  }
+
+  function keepManualScroll(){ revealRequested=false; }
+
+  // Wait for native focus scrolling and keyboard resizing to settle before aligning the input.
+  (viewport??window).addEventListener("resize",()=>scheduleFieldScroll(120),{passive:true});
+  window.addEventListener("touchmove",keepManualScroll,{passive:true});
+  window.addEventListener("wheel",keepManualScroll,{passive:true});
+  content.addEventListener("focusin",event=>{
+    if(event.target.matches(".account-input")) scheduleFieldScroll(32);
+  });
+
+  const nextField=new Map([[name,email],[email,password],[password,confirmation],[newPassword,confirmNewPassword]]);
+  content.addEventListener("keydown",event=>{
+    if(event.key!=="Enter" || event.isComposing || event.defaultPrevented) return;
+    const next=nextField.get(event.target);
+    if(!next || next.disabled) return;
+    event.preventDefault();
+    next.focus();
+  });
 
   function selectMode(next,focus=true){
+    if(focus) formStarted=true;
     mode=next;
     pending=resetToken=null;
     const signingUp=next==="register";
@@ -119,9 +177,10 @@
     confirmation.required=signingUp;
     password.value=confirmation.value=code.value=newPassword.value=confirmNewPassword.value="";
     password.autocomplete=signingUp?"new-password":"current-password";
+    password.enterKeyHint=signingUp?"next":"go";
     if(signingUp) password.setAttribute("aria-describedby","baynanaPasswordHint");
     else password.removeAttribute("aria-describedby");
-    submit.textContent=signingUp?"إرسال رمز التحقق":zamn?"تسجيل الدخول":"دخول اللعبة";
+    submit.textContent=signingUp?"إرسال رمز التحقق":"تسجيل الدخول";
     status.textContent="";
     if(recovering) resetEmail.value=email.value;
     if(focus) (recovering?resetEmail:signingUp?name:email).focus();
@@ -145,13 +204,17 @@
     }
   }
 
-  function signedOut(){
-    revision++;
+  function clearStoredAccount(){
     localStorage.removeItem("baynanaEmailAccount");
     localStorage.removeItem("baynanaEmailPlayerName");
     localStorage.removeItem("playerPhone");
     localStorage.removeItem("zamnPlayerProfile");
     sessionStorage.removeItem(recoveryKey);
+  }
+
+  function signedOut(){
+    revision++;
+    clearStoredAccount();
     recoveringProfile=null;
     recoveryForm.reset();
     recoveryStatus.textContent="";
@@ -318,13 +381,14 @@
   selectMode("login",false);
   stage.querySelectorAll('button[type="submit"]').forEach(button=>button.disabled=false);
   window.ZamnDashboard.onLogout(signedOut);
-  if(localStorage.getItem("baynanaEmailAccount")){
+  const cachedAccount=localStorage.getItem("baynanaEmailAccount");
+  if(cachedAccount){
     const before=revision;
     const pendingAccount=sessionStorage.getItem(recoveryKey);
     window.ZamnDashboard.request("/api/baynana-email",{action:"session",checkPurchaseRecovery:Boolean(pendingAccount)},5000).then(profile=>{
-      if(revision===before&&!busy) showAccount(profile,pendingAccount===profile.account&&profile.purchaseRecovery);
+      if(revision===before&&!busy&&!formStarted) showAccount(profile,pendingAccount===profile.account&&profile.purchaseRecovery);
     }).catch(error=>{
-      if(revision===before&&!busy&&error.status===401) signedOut();
+      if(revision===before&&!busy&&error.status===401&&localStorage.getItem("baynanaEmailAccount")===cachedAccount) clearStoredAccount();
     });
   }
 })();
