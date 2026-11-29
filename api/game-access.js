@@ -1,7 +1,6 @@
 const crypto = require('crypto');
 const admin = require('firebase-admin');
-const {readSession}=require('./_lib/baynana-email-session');
-const emailDatabase=require('./_lib/baynana-email-database');
+const {readSession,isCurrentSession}=require('./_lib/baynana-email-session');
 const {CODES,BUNDLES}=require("./_lib/activation-catalog");
 const {trackingUpdates}=require("./_lib/activation-tracking");
 function digits(v){return String(v||'').replace(/[٠-٩]/g,d=>'0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]).replace(/[۰-۹]/g,d=>'0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)]).replace(/\D/g,'');}
@@ -18,16 +17,26 @@ module.exports=async function(req,res){
   const body=typeof req.body==='string'?JSON.parse(req.body):req.body||{};
   const phone=digits(body.phone);
   let emailId=null;
-  if(body.action==='baynana-progress' && body.emailAccount){
-   emailId=readSession(req);
-   if(!emailId || body.emailAccount!=='email:'+emailId)return reply(res,401,{ok:false,error:'login_required'});
+  if(body.action==='baynana-rounds' || (body.action==='baynana-progress' && body.emailAccount)){
+   const session=readSession(req);
+   if(!session || body.emailAccount!=='email:'+session.id || !await isCurrentSession(database(),session)){
+    return reply(res,401,{ok:false,error:'login_required'});
+   }
+   emailId=session.id;
   }else if(!/^\d{10,15}$/.test(phone))return reply(res,422,{ok:false,error:'invalid_phone'});
-  if(!['library','activate','baynana-progress'].includes(body.action))return reply(res,422,{ok:false,error:'invalid_action'});
-  const db=emailId?emailDatabase():database();
+  if(!['library','activate','baynana-progress','baynana-rounds'].includes(body.action))return reply(res,422,{ok:false,error:'invalid_action'});
+  const db=database();
+  if(body.action==='baynana-rounds'){
+   const {batchLimit,saveRounds,listRounds}=require('./_lib/baynana-rounds');
+   const ref=db.ref('baynanaEmailPlayers/'+emailId+'/rounds');
+   if(body.rounds===undefined)return reply(res,200,{ok:true,rounds:await listRounds(ref)});
+   if(!Array.isArray(body.rounds)||body.rounds.length>batchLimit)return reply(res,422,{ok:false,error:'invalid_rounds'});
+   return reply(res,200,{ok:true,saved:await saveRounds(ref,body.rounds)});
+  }
   if(body.action==='baynana-progress'){
    const {byId,readProgress,recordQuestion}=require('./_lib/baynana-progress');
    const customer=db.ref(emailId?'baynanaEmailPlayers/'+emailId:'customers/'+phone);
-   if(!(await customer.child('name').get()).exists())return reply(res,404,{ok:false,error:'account_not_found'});
+   if(!emailId && !(await customer.child('name').get()).exists())return reply(res,404,{ok:false,error:'account_not_found'});
    const ref=customer.child('baynana');
    let snapshot;
    if(body.questionId!==undefined){

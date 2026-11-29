@@ -10,3 +10,11 @@ ADMIN ANALYTICS (2026-08):
 - Public tracking never records input field values, phone numbers, activation codes, passwords, or typed text.
 - Legacy photo ownership migration automatically grants code [current photo code] to owners of old unique codes 1850 or 17007.
 - Historical code [legacy code] is NOT auto-migrated because it overlaps with the current Horof game code and cannot be distinguished safely.
+
+BAYNANA EMAIL ACCOUNTS
+- Registration requires the player’s name, email, password, and the verification code sent through SendPulse. The name is saved to the account when the email is verified. Password sign-in works after verification, including after the session expires.
+- Existing players who previously signed in by email code can choose «سجّل جديد» with the same address to set their password and keep their progress. Keep the existing BAYNANA_EMAIL_SECRET to preserve account IDs and sessions.
+- The server uses the existing FIREBASE_SERVICE_ACCOUNT_JSON, BAYNANA_EMAIL_SECRET, and SENDPULSE_API_KEY environment variables. The SendPulse sender is verify@zamn.games. The password sign-in path only uses Firebase and the session secret.
+- In Firebase Realtime Database, keep baynanaEmailAuth, baynanaEmailLoginQuota, baynanaEmailHourlyQuota, and baynanaEmailPlayers accessible only through the Admin SDK. Review ancestor read and write rules, which also grant access to descendants. Keep existing rules for other site features when deploying.
+- Password recovery for verified accounts sends a separate email code. After verification, the player sets and confirms a new password, then signs in again. Recovery revokes previous sessions.
+- Signed-in Baynana rounds are saved under baynanaEmailPlayers/{account ID}/rounds. Existing rounds from the same email account on a device sync when that account opens the game. Zamn store purchases remain in customers/{phone}/purchases and unlock the library for that phone number. The Baynana packages page currently has no checkout.

@@ -5,23 +5,18 @@ let roundId;
 let roundHistoryKey;
 let viewingHistory = false;
 
-function historyKey() {
-  const phone = (localStorage.getItem('baynanaEmailAccount') || localStorage.getItem('playerPhone'));
-  return 'baynana-history-v1:' + (phone || 'guest');
-}
+const roundStorage = window.BaynanaRoundStorage;
+const historyKey = roundStorage.key;
+let lastRoundUpdate = 0;
 
 function readHistory(key) {
-  try {
-    const rounds = JSON.parse(localStorage.getItem(key));
-    if (!Array.isArray(rounds)) return [];
-    for (const round of rounds) {
-      round.session.categories = round.session.categories.map(group =>
-        group.map(window.normalizeBaynanaCategoryName));
+  return roundStorage.read(key).map(round => ({
+    ...round,
+    session: {
+      ...round.session,
+      categories: round.session.categories.map(group => group.map(window.normalizeBaynanaCategoryName))
     }
-    return rounds;
-  } catch {
-    return [];
-  }
+  }));
 }
 
 let awaitingDraw = false;
@@ -29,28 +24,24 @@ let drawing = false;
 
 function saveRound() {
   if (!roundId || viewingHistory) return;
-  try {
-    const rounds = readHistory(roundHistoryKey).filter(round => round.id !== roundId);
-    rounds.unshift({
-      id: roundId, updatedAt: Date.now(), session, turn, awaitingDraw, scores, used: [...used],
-      aidUsed: aidUsed.map(set => [...set]), questionAids: [...questionAids]
-    });
-    localStorage.setItem(roundHistoryKey, JSON.stringify(rounds));
-  } catch {
-    // Continue the active round when browser storage is unavailable.
-  }
+  lastRoundUpdate = Math.max(Date.now(), lastRoundUpdate + 1);
+  roundStorage.save(roundHistoryKey, {
+    id: roundId, updatedAt: lastRoundUpdate, session, turn, awaitingDraw, scores: [...scores], used: [...used],
+    aidUsed: aidUsed.map(set => [...set]), questionAids: Array.from(questionAids, ([key, effect]) => [key, { ...effect }])
+  });
 }
 
 function restoreRound(round, key) {
   roundId = round.id;
   roundHistoryKey = key;
+  lastRoundUpdate = round.updatedAt;
   session = round.session;
   turn = round.turn;
   awaitingDraw = round.awaitingDraw === true;
   scores = round.scores;
   used = new Set(round.used);
-  aidUsed = round.aidUsed.map(entries => new Set(entries));
-  questionAids = new Map(round.questionAids);
+  aidUsed = (round.aidUsed ?? session.teams.map(() => [])).map(entries => new Set(entries));
+  questionAids = new Map(round.questionAids ?? []);
 }
 
 const categoryCovers = new Map(
@@ -65,7 +56,7 @@ const categoryCovers = new Map(
 
 let historyCardEvents;
 
-function renderHistory() {
+function renderHistory(message) {
   historyCardEvents?.abort();
   historyCardEvents = new AbortController();
   const root = $('previousGamesList');
@@ -75,7 +66,8 @@ function renderHistory() {
 
 
   if (!rounds.length) {
-    root.append(el('p', '', 'ما عندك ألعاب سابقة على هذا المتصفح.'));
+    root.append(el('p', '', message || (roundStorage.emailAccount(key)
+      ? 'ما عندك ألعاب سابقة في حسابك.' : 'ما عندك ألعاب سابقة على هذا المتصفح.')));
     return;
   }
   for (const round of rounds) {
@@ -813,6 +805,7 @@ window.startBaynanaBoard = newSession => {
   aidUsed = session.teams.map(() => new Set());
   questionAids = new Map();
   roundId = crypto.randomUUID();
+  lastRoundUpdate = 0;
   roundHistoryKey = historyKey();
   viewingHistory = false;
   renderRound();
@@ -833,19 +826,40 @@ $('liveEnd').onclick = endGame;
 $('timerPause').onclick = () => { paused = !paused; $('timerPause').textContent = paused ? '▶' : 'Ⅱ'; };
 $('timerReset').onclick = () => { seconds = 0; tick(); stopTimer(); };
 
-window.renderBaynanaHistory = renderHistory;
+window.renderBaynanaHistory = async () => {
+  const key = historyKey();
+  const signedIn = roundStorage.emailAccount(key);
+  renderHistory(signedIn ? 'جارٍ تحميل ألعابك…' : undefined);
+  if (!signedIn) return;
+  let message;
+  try {
+    await roundStorage.sync(key);
+  } catch {
+    message = 'تعذّر تحميل ألعاب الحساب. جرّب مرة ثانية.';
+  }
+  if (key === historyKey() && !$('previousGamesPanel').hidden) renderHistory(message);
+};
 
 try {
   const saved = JSON.parse(sessionStorage.getItem(legacyRoundKey));
   if (saved?.session?.teams?.length === 2) {
     const key = historyKey();
     const id = crypto.randomUUID();
-    const rounds = readHistory(key);
-    rounds.unshift({ ...saved, id, updatedAt: Date.now() });
-    localStorage.setItem(key, JSON.stringify(rounds));
+    roundStorage.save(key, { ...saved, id, updatedAt: Date.now() });
     sessionStorage.removeItem(legacyRoundKey);
   }
 } catch {
   // A legacy snapshot is optional.
 }
+
+function syncSavedRounds() {
+  roundStorage.sync(historyKey()).catch(() => {
+    // A later visit to the history screen will retry the sync.
+  });
+}
+window.addEventListener('storage', event => {
+  if (event.key === 'baynanaEmailAccount') syncSavedRounds();
+});
+window.addEventListener('online', syncSavedRounds);
+syncSavedRounds();
 })();
