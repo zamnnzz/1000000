@@ -52,9 +52,10 @@
     if (current !== view) return;
     const target = window.ZAMN_GAMES?.find(game => game.slug === requested);
     if (target) $('zamnAccountBack').href = target.path;
+    const storeStatus = result.storeAvailable === false ? 'تعذّر عرض مشتريات المتجر حاليًا.' : '';
     if (!result.games.length) {
       games.replaceChildren();
-      gamesStatus.textContent = 'ما عندك ألعاب محفوظة في حسابك حتى الآن.';
+      gamesStatus.textContent = storeStatus || 'ما عندك ألعاب محفوظة في حسابك حتى الآن.';
       return;
     }
     const owned = new Set(result.games);
@@ -72,7 +73,7 @@
       item.append(link);
       return item;
     }));
-    gamesStatus.textContent = '';
+    gamesStatus.textContent = storeStatus;
   }
 
   async function loadLibrary(current) {

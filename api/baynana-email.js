@@ -1,22 +1,12 @@
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
-const admin = require('firebase-admin');
+const { emailDatabase } = require('./_lib/baynana-email-database');
 const { emailPurchaseKey, linkedPhone, purchaseRecoveryAvailable } = require('./_lib/zamn-library');
 const { sign, matches, readSession, isCurrentSession, setSession } = require('./_lib/baynana-email-session');
 
 const scrypt = promisify(crypto.scrypt);
 const minute = 60_000;
 const sender = 'verify@zamn.games';
-
-function database() {
-  if (!admin.apps.length) {
-    admin.initializeApp({
-      credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '{}')),
-      databaseURL: 'https://zamn-games-default-rtdb.europe-west1.firebasedatabase.app'
-    });
-  }
-  return admin.database();
-}
 
 async function passwordHash(id, password, salt) {
   const input = sign('baynana-password:' + id + ':' + password);
@@ -107,7 +97,7 @@ module.exports = async (req, res) => {
     if (action === 'session') {
       const session = readSession(req);
       if (!session) return reply(401, { error: 'login_required' });
-      const db = database();
+      const db = emailDatabase();
       if (!await isCurrentSession(db, session)) return reply(401, { error: 'login_required' });
       const [profile, phone, available] = await Promise.all([
         accountProfile(db, session.id), linkedPhone(db, session.id),
@@ -144,7 +134,7 @@ module.exports = async (req, res) => {
     }
 
     const id = sign('email:' + email);
-    const db = database();
+    const db = emailDatabase();
     const account = db.ref('baynanaEmailAuth/' + id);
     const now = Date.now();
     const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim();

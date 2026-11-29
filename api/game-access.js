@@ -1,15 +1,11 @@
 const crypto = require('crypto');
-const admin = require('firebase-admin');
+const {emailDatabase,purchaseDatabase}=require('./_lib/baynana-email-database');
 const {readSession,isCurrentSession}=require('./_lib/baynana-email-session');
 const {CODES,BUNDLES}=require("./_lib/activation-catalog");
 const {trackingUpdates}=require("./_lib/activation-tracking");
 const {normalizePurchasePhone,recoverPurchases,linkedPhone,readLibrary}=require("./_lib/zamn-library");
 function digits(v){return String(v||'').replace(/[٠-٩]/g,d=>'0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]).replace(/[۰-۹]/g,d=>'0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)]).replace(/\D/g,'');}
 function reply(res,status,data){res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json; charset=utf-8');res.status(status).end(JSON.stringify(data));}
-function database(){
- if(!admin.apps.length){const credential=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON||'{}');if(!credential.private_key)throw Error('not_configured');admin.initializeApp({credential:admin.credential.cert(credential),databaseURL:'https://zamn-games-default-rtdb.europe-west1.firebasedatabase.app'});}
- return admin.database();
-}
 module.exports=async function(req,res){
  if(req.method!=='POST')return reply(res,405,{ok:false,error:'method_not_allowed'});
  try{
@@ -24,15 +20,15 @@ module.exports=async function(req,res){
   if(!session || (body.emailAccount && body.emailAccount!=='email:'+session.id)){
    return reply(res,401,{ok:false,error:'login_required'});
   }
-  const db=database();
+  const db=emailDatabase();
   if(!await isCurrentSession(db,session))return reply(res,401,{ok:false,error:'login_required'});
   const emailId=session.id;
   if(action==='recover-purchases'||action==='skip-recovery'){
    const phone=action==='recover-purchases'?normalizePurchasePhone(body.phone):null;
    if(action==='recover-purchases'&&!phone)return reply(res,422,{ok:false,error:'invalid_phone'});
-   const error=await recoverPurchases(db,emailId,phone);
+   const error=await recoverPurchases(db,phone?purchaseDatabase():null,emailId,phone);
    if(error){
-    const status={no_matching_purchases:404,too_many_attempts:429}[error]||409;
+    const status={no_matching_purchases:404,too_many_attempts:429,purchase_unavailable:503}[error]||409;
     return reply(res,status,{ok:false,error});
    }
    return reply(res,200,{ok:true});
@@ -59,6 +55,7 @@ module.exports=async function(req,res){
    }else snapshot=await ref.get();
    return reply(res,200,{ok:true,...readProgress(snapshot.val()||{})});
   }
+  const store=purchaseDatabase();
   let activation=null;
   if(body.action==='activate'){
    const ip=String(req.headers['x-forwarded-for']||req.socket?.remoteAddress||'unknown').split(',')[0].trim();
@@ -68,23 +65,25 @@ module.exports=async function(req,res){
    const entered=digits(body.code),bundle=BUNDLES[entered];
    const owner=await linkedPhone(db,emailId)||'email:'+emailId;
    const gamePath='baynanaEmailPlayers/'+emailId+'/games/';
+   let grants;
    if(bundle){
-    // Package codes grant only the explicitly listed current games, atomically.
     if(body.slug&&!bundle.games.includes(body.slug))return reply(res,422,{ok:false,error:'invalid_code'});
-    const grants=Object.fromEntries(bundle.games.map(slug=>[CODES[slug],true]));
-    const updates=Object.fromEntries(Object.entries(grants).map(([code,value])=>[gamePath+code,value]));
-    Object.assign(updates,await trackingUpdates(db,owner,[{type:'bundle',id:bundle.id}], 'code'));
-    await db.ref().update(updates);
+    grants=bundle.games;
     activation={type:'bundle',id:bundle.id,name:bundle.name,count:bundle.games.length};
    }else{
-    // Existing individual-game codes and their optional slug check are unchanged.
     const slug=Object.keys(CODES).find(s=>CODES[s]===entered&&(!body.slug||body.slug===s));
     if(!slug)return reply(res,422,{ok:false,error:'invalid_code'});
-    const updates={[gamePath+CODES[slug]]:true,...await trackingUpdates(db,owner,[{type:'game',id:slug}], 'code')};
-    await db.ref().update(updates);
-    activation={type:'game',slug};
+    grants=[slug];
+    activation={type:'game',id:slug};
+   }
+   const updates=Object.fromEntries(grants.map(slug=>[gamePath+CODES[slug],true]));
+   const tracking=store?await trackingUpdates(store,owner,[activation],'code'):{};
+   if(store===db) Object.assign(updates,tracking);
+   await db.ref().update(updates);
+   if(store&&store!==db){
+    await store.ref().update(tracking).catch(()=>console.error('activation tracking: store update failed'));
    }
   }
-  return reply(res,200,{ok:true,...await readLibrary(db,emailId),...(activation?{activation}:{})});
+  return reply(res,200,{ok:true,...await readLibrary(db,store,emailId),...(activation?{activation}:{})});
  }catch{return reply(res,503,{ok:false,error:'activation_unavailable'});}
 };

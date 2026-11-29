@@ -1,6 +1,7 @@
 const {trackingUpdates}=require('./_lib/activation-tracking');
 const {CODES,BUNDLES}=require('./_lib/activation-catalog');
 const admin = require("firebase-admin");
+const {purchaseDatabase}=require("./_lib/baynana-email-database");
 const {emailPurchaseKey,normalizePurchasePhone}=require("./_lib/zamn-library");
 
 const PRODUCT_GAMES = {"1786902649":["506070"],"769912795":["1950"],"1919105503":["116677"],"1743830549":["20026"],"1190070368":["20066"],"1311241515":["19009"],"2017869223":["140004"],"932315838":["119900"],"1490828167":["191909"],"967171060":["109010"],"513710394":["203040"],"893537775":["1950","116677","191909","140004","20066","19009","119900"],"1029842905":["191909","20066","19009","20026"],"1738957153":["1950","116677"],"130244934":["1950","116677","140004","119900"],"1077969731":["224433"]};
@@ -40,15 +41,6 @@ function gamesForItem(item) {
   return match ? match[1] : [];
 }
 
-function getApp() {
-  if (admin.apps.length) return admin.app();
-  const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "{}");
-  return admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
-    databaseURL: "https://zamn-games-default-rtdb.europe-west1.firebasedatabase.app"
-  });
-}
-
 module.exports = async function activateOrder(req, res) {
   if (req.method !== "POST") return send(res, 405, { ok: false, error: "method_not_allowed" });
 
@@ -69,7 +61,8 @@ module.exports = async function activateOrder(req, res) {
   const orderId = String(body.order_id || "").replace(/[^0-9A-Za-z_-]/g, "");
   if (!orderId) return send(res, 422, { ok: false, error: "invalid_order_id" });
 
-  getApp();
+  const db = purchaseDatabase();
+  if (!db) return send(res, 503, { ok: false, error: "purchase_unavailable" });
   const updates = {};
   for (const code of gameCodes) updates[`customers/${phone}/games/${code}`] = true;
   updates[`customers/${phone}/purchases/${orderId}`] = {
@@ -87,8 +80,8 @@ module.exports = async function activateOrder(req, res) {
     else for(const code of gamesForItem(item)){const slug=Object.keys(CODES).find(g=>CODES[g]===code);if(slug)subjects.push({type:'game',id:slug});}
   }
   const unique=[...new Map(subjects.map(s=>[s.type+':'+s.id,s])).values()];
-  Object.assign(updates,await trackingUpdates(admin.database(),phone,unique,'order'));
-  await admin.database().ref().update(updates);
+  Object.assign(updates,await trackingUpdates(db,phone,unique,'order'));
+  await db.ref().update(updates);
 
   return send(res, 200, { ok: true, order_id: orderId, activated_games: gameCodes });
 };

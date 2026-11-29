@@ -30,7 +30,7 @@ async function purchaseRecoveryAvailable(db, id) {
   return !legacy && !decision;
 }
 
-async function recoverPurchases(db, id, phone) {
+async function recoverPurchases(db, store, id, phone) {
   const credential = (await db.ref('baynanaEmailAuth/' + id).get()).val();
   if (!credential?.offersPurchaseRecovery) return 'recovery_closed';
   const ref = db.ref(links);
@@ -39,6 +39,7 @@ async function recoverPurchases(db, id, phone) {
   if (await linkedPhone(db, id)) return 'recovery_closed';
 
   if (phone) {
+    if (!store) return 'purchase_unavailable';
     const bucket = Math.floor(Date.now() / 900000);
     const quota = await db.ref('zamnPurchaseRecoveryQuota/' + id).transaction(current => {
       const count = current?.bucket === bucket ? current.count : 0;
@@ -47,8 +48,8 @@ async function recoverPurchases(db, id, phone) {
     if (!quota.committed) return 'too_many_attempts';
     if (!credential.purchaseKey) return 'no_matching_purchases';
     const [byEmail, byPhone] = await Promise.all([
-      db.ref('emailPurchasesV1/' + credential.purchaseKey).get().then(snap => snap.val()),
-      db.ref('customers/' + phone + '/purchases').get().then(snap => snap.val())
+      store.ref('emailPurchasesV1/' + credential.purchaseKey).get().then(snap => snap.val()),
+      store.ref('customers/' + phone + '/purchases').get().then(snap => snap.val())
     ]);
     // Only store-recorded orders qualify. Unrelated games on the legacy profile stay there.
     const matched = Object.entries(byEmail || {}).some(([orderId, order]) => {
@@ -75,16 +76,21 @@ async function recoverPurchases(db, id, phone) {
   return decision || state?.accounts?.[id] ? 'recovery_closed' : 'phone_already_linked';
 }
 
-async function readLibrary(db, id) {
-  const [phone, direct, key] = await Promise.all([
+async function readLibrary(db, store, id) {
+  const [phone, direct, purchaseKey] = await Promise.all([
     linkedPhone(db, id),
     db.ref('baynanaEmailPlayers/' + id + '/games').get().then(snap => snap.val()),
-    db.ref('baynanaEmailAuth/' + id + '/purchaseKey').get().then(snap => snap.val())
+    store ? db.ref('baynanaEmailAuth/' + id + '/purchaseKey').get().then(snap => snap.val()) : null
   ]);
+  let key = purchaseKey;
+  if (store && !key) {
+    const legacyEmail = (await db.ref('baynanaEmailPlayers/' + id + '/email').get()).val();
+    key = emailPurchaseKey(legacyEmail);
+  }
   const [oldGames, phoneOrders, emailOrders] = await Promise.all([
-    phone ? db.ref('customers/' + phone + '/games').get().then(snap => snap.val()) : null,
-    phone ? db.ref('customers/' + phone + '/purchases').get().then(snap => snap.val()) : null,
-    key ? db.ref('emailPurchasesV1/' + key).get().then(snap => snap.val()) : null
+    store && phone ? store.ref('customers/' + phone + '/games').get().then(snap => snap.val()) : null,
+    store && phone ? store.ref('customers/' + phone + '/purchases').get().then(snap => snap.val()) : null,
+    store && key ? store.ref('emailPurchasesV1/' + key).get().then(snap => snap.val()) : null
   ]);
   const codes = new Set([...Object.values(phoneOrders || {}), ...Object.values(emailOrders || {})]
     .flatMap(order => Array.isArray(order?.gameCodes) ? order.gameCodes : []));
@@ -94,7 +100,7 @@ async function readLibrary(db, id) {
     }
   }
   if (codes.has('1850') || codes.has('17007')) codes.add(CODES['photos-1']);
-  return { games: Object.keys(CODES).filter(slug => codes.has(CODES[slug])), phoneLinked: Boolean(phone) };
+  return { games: Object.keys(CODES).filter(slug => codes.has(CODES[slug])), phoneLinked: Boolean(phone), storeAvailable: Boolean(store) };
 }
 
 module.exports = { emailPurchaseKey, linkedPhone, normalizePurchasePhone, purchaseRecoveryAvailable, recoverPurchases, readLibrary };
