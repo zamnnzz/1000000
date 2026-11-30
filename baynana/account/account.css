@@ -645,10 +645,20 @@ body:has(#sharedAccountDashboard:not([hidden])) {
   font-size: .91rem;
 }
 .baynana-plan-price strong {
-  margin-inline-end: 3px;
   color: var(--account-ink);
-  font-size: clamp(1.55rem, 4vw, 2rem);
+  font-size: clamp(1.7rem, 4vw, 2.15rem);
   line-height: 1;
+}
+
+.baynana-plan-review {
+  display: inline-grid;
+  min-height: 44px;
+  place-items: center;
+  padding-inline: 9px;
+  color: #5f3c75;
+  font-size: .88rem;
+  font-weight: 800;
+  text-underline-offset: 3px;
 }
 
 @media (min-width: 680px) {

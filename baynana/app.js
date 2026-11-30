@@ -18,7 +18,6 @@ rail.addEventListener('wheel',()=>{railTouched=true},{passive:true});
 rail.addEventListener('keydown',()=>{railTouched=true});
 rail.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||e.target.closest('.category-info-button'))return;e.preventDefault();drag={x:e.clientX,left:rail.scrollLeft};rail.setPointerCapture(e.pointerId);rail.classList.add('is-dragging')});rail.addEventListener('pointermove',e=>{if(drag){rail.scrollLeft=drag.left-(e.clientX-drag.x);e.preventDefault()}});rail.addEventListener('dragstart',e=>e.preventDefault());rail.querySelectorAll('img').forEach(img=>img.draggable=false);const stop=()=>{drag=null;rail.classList.remove('is-dragging')};rail.addEventListener('pointerup',stop);rail.addEventListener('pointercancel',stop);rail.addEventListener('lostpointercapture',stop);rail.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();rail.scrollBy({left:e.key==='ArrowRight'?220:-220,behavior:'smooth'})}})})();
 
-document.querySelectorAll('.time-package-select').forEach(button=>button.addEventListener('click',()=>document.getElementById('packageDialog').showModal()));
 
 (()=>{'use strict';const $=id=>document.getElementById(id),ar=n=>new Intl.NumberFormat('ar-SA').format(n);const categories=[
   {
@@ -273,7 +272,28 @@ if (categoryDescriptions[c.name]) card.append(categoryInfoButton(c.name));
 grid.append(card);
 }grid.classList.toggle('selection-complete',done);$('noCategoryResults').hidden=grid.children.length>0;}
 function openNames(){const chips=$('chosenCategoryChips');chips.replaceChildren();for(const id of picks.flat()){const chip=document.createElement('span');chip.textContent=categories.find(category=>category.id===id).name;chips.append(chip)}if(!$('sessionSetupDialog').open)$('sessionSetupDialog').showModal()}
-const aidArtwork=["<svg viewBox=\"0 0 80 84\" fill=\"#fff5df\" stroke=\"#2c1537\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m27 48-9-19q-2-6 3-7 4-1 6 4l8 15-2-27q0-6 5-6 4 0 5 5l2 23 4-22q1-6 6-4 4 1 3 6l-3 27 7-7q4-4 8 0 3 4-1 8L55 65v10H32V64L20 48q-4-6 1-8 4-1 8 5Z\"/></svg>", "<svg viewBox=\"0 0 80 84\" fill=\"#fff5df\" stroke=\"#2c1537\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10 35h12v28H10Zm48 0h12v28H58ZM4 40h6v18H4Zm66 0h6v18h-6ZM22 44h36v10H22Z\"/><path d=\"m32 34 8-13 8 13M40 21v23\"/></svg>", "<svg viewBox=\"0 0 80 84\" fill=\"#fff5df\" stroke=\"#2c1537\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m27 55-10-8q-5-5-1-9 4-3 9 1l5 4-1-25q0-6 5-6t5 6v18l2-25q1-5 5-5 5 1 4 6l-1 24 5-22q1-5 5-4 5 1 3 7l-4 23 6-16q2-5 6-3 4 2 1 7l-10 29-9 10v10H29V64Z\"/></svg>", "<svg viewBox=\"0 0 80 84\" fill=\"#fff5df\" stroke=\"#2c1537\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M22 42V26q0-7 6-7 5 0 5 6v13-21q0-6 5-6t5 6v20-19q0-6 5-6t5 6v20-13q0-6 5-6t5 6v23q0 12-11 20v10H29V64L17 53q-6-7-1-10 4-3 10 4l7 5\"/></svg>", "<svg viewBox=\"0 0 80 84\" fill=\"#fff5df\" stroke=\"#2c1537\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M31 45V12q0-7 6-7t6 7v25l3-2q5-2 7 4 6-3 9 3 7 0 7 7v11l-12 10v8H31V65L18 52q-5-5-1-9 4-4 9 1l5 6Z\"/></svg>"];
+const aidArtwork = [
+  // إجابتين: two overlapping answer bubbles.
+  `<path fill="#bb97e1" d="M25 8h27a7 7 0 0 1 7 7v13a7 7 0 0 1-7 7h-4l-9 7v-7H25a7 7 0 0 1-7-7V15a7 7 0 0 1 7-7Z"/>
+   <path fill="#fff2db" d="M12 24h27a7 7 0 0 1 7 7v13a7 7 0 0 1-7 7H27l-10 7v-7h-5a7 7 0 0 1-7-7V31a7 7 0 0 1 7-7Z"/>
+   <path d="M28 17h18M16 37h18M16 43h10"/>`,
+  // دبلها: two score tokens marked ×2.
+  `<circle cx="39" cy="25" r="20" fill="#b78cde"/>
+   <circle cx="25" cy="37" r="21" fill="#f8b581"/>
+   <circle cx="25" cy="37" r="16" stroke="#874534" stroke-width="2.5"/>
+   <path stroke-width="3.1" d="m12 34 8 8m0-8-8 8m13-9q2-3 5-3 4 0 4 4 0 2-4 5l-5 4h10"/>`,
+  // كلّم المطنوخ: a handset and two ringing lines.
+  `<path fill="#f8b581" d="m7 14 6-6a4 4 0 0 1 6 0l9 9a4 4 0 0 1 0 6l-5 5a29 29 0 0 0 13 13l5-5a4 4 0 0 1 6 0l9 9a4 4 0 0 1 0 6l-6 6c-4 4-12 1-18-2A67 67 0 0 1 9 32c-3-6-6-14-2-18Z"/>
+   <path stroke="#663b8a" stroke-width="4" d="M37 7c11 2 18 9 20 20M35 17c6 1 11 6 12 12"/>`,
+  // بلوك: a shield with a clear stop symbol.
+  `<path fill="#bb97e1" d="M32 5c7 6 14 8 23 10v17c0 12-10 22-23 27C19 54 9 44 9 32V15c9-2 16-4 23-10Z"/>
+   <circle cx="32" cy="32" r="13" fill="#fff2db"/>
+   <path stroke-width="4.5" d="M26 32h12"/>`,
+  // تحايل: a magnifier with a spark for quick searching.
+  `<path fill="#bb97e1" d="m37 44 7-7 14 14a5 5 0 0 1-7 7Z"/>
+   <circle cx="25" cy="25" r="20" fill="#fff2db"/>
+   <path fill="#f8b581" d="M25 13c2 7 5 10 12 12-7 2-10 5-12 12-2-7-5-10-12-12 7-2 10-5 12-12Z"/>`,
+].map(shape => `<svg viewBox="0 0 64 64" fill="none" stroke="#341b44" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${shape}</svg>`);
 window.BaynanaAidArtwork=aidArtwork;
 function describeAid(index) {
   const [name, , description] = aids[index];

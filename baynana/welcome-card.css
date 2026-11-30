@@ -294,3 +294,268 @@ body:has(> #landing:not([hidden])) .unified-site-header:not(.unified-site-header
     max-width: 100%;
   }
 }
+
+/* Give each landing section its own heading and space on the cream canvas. */
+#landing > :is(.play-guide, .category-peek, .challenge-packages, .aid-showcase, .screen-invite) {
+  --heading-color: #613782;
+  --section-accent: #b691d0;
+  box-sizing: border-box;
+  width: min(1088px, calc(100% - 2 * clamp(14px, 3vw, 40px)));
+  margin: clamp(28px, 4vw, 56px) auto 0;
+  padding: clamp(23px, 3.5vw, 44px) 0 0 !important;
+  border: 0;
+  border-block-start: 1px solid #63467432;
+  background: transparent;
+}
+
+#landing > .play-guide {
+  --heading-color: #432351;
+  --section-accent: #d99666;
+  border-block-start: 0;
+  scroll-margin-block-start: 16px;
+}
+
+#landing > .category-peek {
+  --section-accent: #b78ccf;
+  position: relative;
+  width: 100%;
+  border-block-start-color: transparent;
+}
+
+#landing > .category-peek::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  width: min(1088px, calc(100% - 2 * clamp(14px, 3vw, 40px)));
+  height: 1px;
+  margin-inline: auto;
+  background: #63467432;
+}
+
+#landing > .challenge-packages {
+  --heading-color: #8a462e;
+  --section-accent: #ea9a64;
+}
+
+#landing .time-package {
+  --ticket-color: #fffaf0;
+  --ticket-tint: #f2e7cc;
+  --ticket-ink: #3f254e;
+  --ticket-line: #bb9f83;
+  --ticket-button: #492858;
+  --ticket-button-ink: #fff7e9;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  align-items: start;
+  padding: 0 !important;
+  border: 1px solid var(--ticket-line);
+  border-radius: 19px;
+  background: var(--ticket-color);
+  color: var(--ticket-ink);
+  box-shadow: 0 4px 0 var(--ticket-line);
+}
+
+#landing .time-package--2 {
+  --ticket-color: #fff0e1;
+  --ticket-tint: #f7d7bd;
+  --ticket-line: #d39c7a;
+}
+
+#landing .time-package--3 {
+  --ticket-color: #f6edf9;
+  --ticket-tint: #e8d4ef;
+  --ticket-line: #bd99cf;
+}
+
+#landing .time-package--4 {
+  --ticket-color: #40214f;
+  --ticket-tint: #553064;
+  --ticket-ink: #fff4e3;
+  --ticket-line: #9164a4;
+  --ticket-button: #f5ab7a;
+  --ticket-button-ink: #33183f;
+}
+
+#landing .time-package h3,
+#landing .time-package-quantity {
+  padding-inline: clamp(14px, 1.8vw, 24px);
+  margin: 0;
+  background: var(--ticket-tint);
+}
+
+#landing .time-package h3 {
+  padding-block: 19px 1px;
+}
+
+#landing .time-package h3 strong {
+  font-size: clamp(22px, 2.35vw, 33px);
+  line-height: 1.14;
+}
+
+#landing .time-package-quantity {
+  padding-block-end: 15px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+#landing .time-package-price {
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  padding: clamp(19px, 2.2vw, 30px) clamp(14px, 1.8vw, 24px);
+}
+
+#landing .time-package-price b {
+  font-size: clamp(35px, 4vw, 54px);
+  font-weight: 800;
+  line-height: 1;
+}
+
+#landing .time-package-bottom {
+  position: relative;
+  margin: 0;
+  padding: 14px clamp(12px, 1.6vw, 21px);
+  border-block-start: 1px dashed var(--ticket-line);
+}
+
+#landing .time-package-bottom::before,
+#landing .time-package-bottom::after {
+  content: "";
+  position: absolute;
+  inset-block-start: -7px;
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--ticket-line);
+  border-radius: 50%;
+  background: #fff5df;
+  pointer-events: none;
+}
+
+#landing .time-package-bottom::before { inset-inline-start: -7px; }
+#landing .time-package-bottom::after { inset-inline-end: -7px; }
+
+#landing .time-package-select {
+  box-sizing: border-box;
+  gap: 6px;
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--ticket-button);
+  color: var(--ticket-button-ink);
+  font-size: 13px;
+  text-decoration: none;
+  transition: filter .15s ease;
+}
+
+#landing .time-package-select:hover {
+  transform: none;
+  filter: brightness(1.13);
+}
+
+#landing .time-package-select > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffff20;
+  font-size: 15px;
+  line-height: 1;
+}
+
+#landing > .screen-invite {
+  --heading-color: #8a462e;
+  --section-accent: #ea9a64;
+  margin-block-end: clamp(30px, 5vw, 60px);
+  padding-block-end: 16px !important;
+}
+
+#landing > :is(.play-guide, .category-peek, .challenge-packages, .aid-showcase, .screen-invite) h2 {
+  margin: 0 0 10px;
+  color: var(--heading-color);
+  font-size: clamp(30px, 3.5vw, 48px);
+  line-height: 1.2;
+  text-align: center;
+}
+
+#landing > :is(.play-guide, .category-peek, .challenge-packages, .aid-showcase, .screen-invite) h2::before {
+  content: "";
+  display: block;
+  width: 32px;
+  height: 4px;
+  margin: 0 auto 10px;
+  border-radius: 4px;
+  background: var(--section-accent);
+}
+
+#landing :is(.category-peek-heading, .challenge-packages-heading, .aid-showcase-heading) {
+  margin: 0 0 clamp(18px, 2.2vw, 28px);
+  padding: 0;
+  text-align: start;
+}
+
+#landing :is(.category-peek-heading, .aid-showcase-heading) p {
+  margin: 0;
+  color: #654a6a;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+#landing .category-peek-heading p,
+#landing .aid-detail-art h3 {
+  text-align: center;
+}
+
+#landing .play-guide-copy ol {
+  gap: 0;
+  margin-block: 12px 0;
+}
+
+#landing .play-guide-copy li {
+  padding-block: 12px;
+  border-block-end: 1px solid #eedacd;
+}
+
+#landing .play-guide-copy li:last-child {
+  border: 0;
+}
+
+#landing .guide-start {
+  margin-block-start: 12px;
+}
+
+#landing .category-peek-window {
+  margin-inline: 0;
+  padding: 34px 12px 40px;
+}
+
+#landing .category-peek-window .category-peek-track > .category-peek-card:nth-child(n) {
+  transform: scale(min(1.15, var(--card-scale, 1))) !important;
+}
+
+#landing .category-peek-window:focus-visible {
+  outline: 2px solid #673e83;
+  outline-offset: -4px;
+}
+
+#landing .screen-invite-copy {
+  text-align: start;
+}
+
+#landing .screen-invite-visual {
+  width: 94% !important;
+}
+
+@media (max-width: 640px) {
+  #landing > :is(.play-guide, .challenge-packages, .aid-showcase, .screen-invite) {
+    width: calc(100% - 28px);
+  }
+
+  #landing .time-packages-grid {
+    gap: 12px;
+  }
+
+}
