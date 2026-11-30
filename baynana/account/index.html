@@ -5,29 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f39c64">
   <meta name="robots" content="noindex,nofollow">
-  <title>حسابي | زامن</title>
+  <title>حسابي | بيننا تحدّي</title>
   <link rel="icon" type="image/png" href="/baynana/assets/baynana-tab-geometric.png?v=2">
   <script>
     if (new URLSearchParams(location.search).get('section') === 'zamn') {
       document.documentElement.classList.add('zamn-account-context');
+      document.title = 'حسابي | زامن';
       document.querySelector('meta[name="theme-color"]').content = '#51258f';
       document.querySelector('link[rel="icon"]').href = '/favicon-64.png';
     }
   </script>
-  <link rel="stylesheet" href="./account.css?v=193-account-library">
-  <script defer src="./dashboard.js?v=193-account-library"></script>
-  <script defer src="./account.js?v=193-account-library"></script>
+  <link rel="stylesheet" href="./account.css?v=193-baynana-plans">
+  <script defer src="./dashboard.js?v=193-baynana-plans"></script>
+  <script defer src="./account.js?v=193-baynana-plans"></script>
 </head>
 <body>
 <header class="account-header" id="zamnAccountHeader">
   <div class="account-header-inner">
     <a id="zamnAccountBack" class="account-back" href="/"><span aria-hidden="true">→</span> رجوع</a>
-    <nav class="account-section-nav" aria-label="أقسام الحساب">
-      <span aria-current="true">ألعاب زامن</span>
-      <a href="/baynana/account/">بيننا تحدّي</a>
-    </nav>
+    <span class="account-section-title">ألعاب زامن</span>
     <span class="account-brand">
-      <strong>ألعاب زامن</strong>
       <img src="/images/zamn-mark.webp" width="38" height="38" alt="" loading="lazy" decoding="async">
     </span>
   </div>
@@ -35,30 +32,26 @@
 <header class="account-header" id="baynanaAccountHeader">
   <div class="account-header-inner">
     <a id="baynanaAccountBack" class="account-back" href="/baynana/"><span aria-hidden="true">→</span> رجوع</a>
-    <nav class="account-section-nav" aria-label="أقسام الحساب">
-      <a href="/baynana/account/?section=zamn">ألعاب زامن</a>
-      <span aria-current="true">بيننا تحدّي</span>
-    </nav>
+    <span class="account-section-title">بيننا تحدّي</span>
     <span class="account-brand">
-      <img id="sharedAccountLogo" src="/baynana/assets/baynana-wordmark-v2.webp" alt="بيننا تحدّي" width="142" height="52" loading="lazy" decoding="async">
+      <img src="/baynana/assets/baynana-tab-geometric.png?v=2" alt="" width="38" height="38" loading="lazy" decoding="async">
     </span>
   </div>
 </header>
 <main class="account-content">
 <section class="account-dashboard" id="accountSessionPanel" aria-labelledby="accountSessionTitle">
-  <header class="account-card dashboard-profile account-session-profile">
-    <div>
-      <h1 id="accountSessionTitle">حسابي</h1>
-      <p id="accountSessionStatus" role="status">جارٍ فتح حسابك…</p>
-    </div>
-    <div id="accountSessionActions" class="account-session-actions" hidden>
-      <button class="account-secondary" id="accountSessionRetry" type="button">حاول مرة ثانية</button>
-      <button class="account-secondary" id="accountSessionLogin" type="button">تسجيل الدخول</button>
+  <header class="account-overview">
+    <div class="account-session-heading">
+      <div>
+        <h1 id="accountSessionTitle">حسابي</h1>
+        <p id="accountSessionStatus" class="account-help" role="status">جارٍ فتح حسابك…</p>
+      </div>
+      <div id="accountSessionActions" class="account-session-actions" hidden>
+        <button class="account-secondary" id="accountSessionRetry" type="button">حاول مرة ثانية</button>
+        <button class="account-secondary" id="accountSessionLogin" type="button">تسجيل الدخول</button>
+      </div>
     </div>
   </header>
-  <div class="account-card account-session-preview" id="accountSessionPreview" aria-hidden="true">
-    <span></span><span></span><span></span>
-  </div>
 </section>
 <section class="account-card" id="baynanaEmailStage" hidden>
 <svg class="baynana-icon-definitions" width="0" height="0" aria-hidden="true" focusable="false">
@@ -145,17 +138,21 @@
   </form>
 </section>
 <section class="account-dashboard" id="sharedAccountDashboard" hidden>
-  <header class="account-card dashboard-profile">
-    <div><h1>حسابي</h1><p id="sharedAccountName"></p></div>
-    <button class="account-secondary" type="button" id="sharedAccountLogout">تسجيل الخروج</button>
+  <header class="account-overview">
+    <div class="account-identity">
+      <span class="account-player-mark" aria-hidden="true"></span>
+      <div>
+        <p class="account-overview-label">حسابي</p>
+        <h1 id="sharedAccountName"></h1>
+      </div>
+    </div>
     <p class="account-help dashboard-status" id="sharedAccountStatus" role="status"></p>
   </header>
-  <div id="sharedAccountSections" class="account-sections">
-    <section class="account-card" id="zamnAccountSection" aria-labelledby="zamnAccountTitle">
-      <div class="account-section-heading">
-        <h2 id="zamnAccountTitle">مشتريات ألعاب زامن</h2>
-        <a class="account-secondary" href="/#games-list">استعرض ألعاب زامن</a>
-      </div>
+  <section class="account-sections" id="zamnAccountSection" aria-labelledby="accountPurchasesTitle" hidden>
+    <header class="account-section-heading">
+      <h2 id="accountPurchasesTitle">مشترياتي</h2>
+    </header>
+    <div class="account-view">
       <div class="account-library">
         <ul id="zamnAccountGames" class="account-games"></ul>
         <p class="account-help dashboard-status" id="zamnGamesStatus" role="status"></p>
@@ -167,23 +164,83 @@
           <button class="account-submit" type="submit">تفعيل الكود</button>
         </div>
       </form>
-    </section>
-    <section class="account-card" id="baynanaAccountSection" aria-labelledby="baynanaAccountTitle">
-      <div class="account-section-heading">
-        <h2 id="baynanaAccountTitle">مشتريات بيننا تحدّي</h2>
-        <a class="account-secondary" href="/baynana/">العب بيننا تحدّي</a>
+    </div>
+  </section>
+  <div id="baynanaAccountSection" hidden>
+    <div class="baynana-account-tabs" id="baynanaAccountTabs" role="tablist" aria-label="حساب بيننا تحدّي">
+      <button type="button" role="tab" id="baynanaProfileTab" aria-selected="true" aria-controls="baynanaProfilePanel">الحساب</button>
+      <button type="button" role="tab" id="baynanaPlansTab" aria-selected="false" aria-controls="baynanaPlansPanel" tabindex="-1">الباقات</button>
+    </div>
+    <section class="baynana-tab-panel account-sections" id="baynanaProfilePanel" role="tabpanel" aria-labelledby="baynanaProfileTab" tabindex="0">
+      <div class="baynana-profile-grid">
+        <section class="account-view" aria-labelledby="baynanaProfileTitle">
+          <h2 id="baynanaProfileTitle">معلومات الحساب</h2>
+          <dl class="baynana-profile-details">
+            <div><dt>الاسم</dt><dd id="baynanaProfileName"></dd></div>
+            <div><dt>البريد الإلكتروني</dt><dd id="baynanaProfileEmail" dir="auto"></dd></div>
+          </dl>
+        </section>
+        <section class="account-view baynana-account-help" aria-labelledby="baynanaHelpTitle">
+          <h2 id="baynanaHelpTitle">تحتاج مساعدة؟</h2>
+          <p class="account-help">تواصل مع الدعم بخصوص حسابك أو الباقات.</p>
+          <a class="baynana-whatsapp" href="https://wa.me/message/ZDFHGX5MVYMOF1" target="_blank" rel="noopener noreferrer">تواصل عبر واتساب <span aria-hidden="true">↗</span></a>
+        </section>
       </div>
-      <p class="account-help account-empty" id="baynanaPurchasesStatus">شراء باقات بيننا تحدّي غير متاح حاليًا.</p>
-      <section class="account-history" aria-labelledby="accountRoundsTitle">
-        <div class="account-section-heading">
-          <h3 id="accountRoundsTitle">جولاتك المحفوظة</h3>
-          <a href="/baynana/?history=1">كل الجولات</a>
-        </div>
+      <section class="account-view baynana-account-history" aria-labelledby="accountRoundsTitle">
+        <h2 id="accountRoundsTitle">جولاتك المحفوظة</h2>
         <ul class="account-rounds" id="accountBaynanaRounds"></ul>
+        <details class="account-more-rounds" id="accountMoreRounds" hidden>
+          <summary>باقي الجولات</summary>
+          <ul class="account-rounds" id="accountEarlierRounds"></ul>
+        </details>
         <p class="account-help dashboard-status" id="accountBaynanaStatus" role="status"></p>
       </section>
     </section>
+    <section class="baynana-tab-panel" id="baynanaPlansPanel" role="tabpanel" aria-labelledby="baynanaPlansTab" tabindex="0" hidden>
+      <header class="baynana-plans-heading">
+        <h2>باقات بيننا تحدّي</h2>
+        <p class="account-help">الدفع يتوفر قريبًا.</p>
+      </header>
+      <ul class="baynana-account-plans">
+        <li>
+          <span class="baynana-plan-art" aria-hidden="true">✦</span>
+          <h3>باقة الجولة</h3>
+          <p>لعبة واحدة</p>
+          <p class="baynana-plan-price"><strong>١٥</strong> ريال</p>
+        </li>
+        <li>
+          <span class="baynana-plan-art" aria-hidden="true">✦</span>
+          <h3>باقة اللمّة</h3>
+          <p>لعبتان</p>
+          <p class="baynana-plan-price"><strong>٢٥</strong> ريال</p>
+        </li>
+        <li>
+          <span class="baynana-plan-art" aria-hidden="true">✦</span>
+          <h3>باقة البطولة</h3>
+          <p>٥ لعبات</p>
+          <p class="baynana-plan-price"><strong>٦٠</strong> ريال</p>
+        </li>
+        <li>
+          <span class="baynana-plan-art" aria-hidden="true">✦</span>
+          <h3>باقة الأسطورة</h3>
+          <p>١٠ لعبات</p>
+          <p class="baynana-plan-price"><strong>١١٠</strong> ريال</p>
+        </li>
+      </ul>
+    </section>
   </div>
+  <footer class="account-actions">
+    <button class="account-logout-trigger" type="button" id="sharedAccountLogout" aria-haspopup="dialog"><span class="account-logout-icon" aria-hidden="true"></span>تسجيل الخروج</button>
+  </footer>
+  <dialog class="account-logout-dialog" id="accountLogoutDialog" aria-labelledby="accountLogoutTitle" aria-describedby="accountLogoutDescription">
+    <h2 id="accountLogoutTitle">تسجيل الخروج</h2>
+    <p id="accountLogoutDescription">متأكد إنك تبي تسجّل الخروج من حسابك؟</p>
+    <p class="account-help dashboard-status" id="accountLogoutStatus" role="status"></p>
+    <div class="account-logout-actions">
+      <button class="account-secondary" id="accountLogoutCancel" type="button" autofocus>إلغاء</button>
+      <button class="account-logout-confirm" id="accountLogoutConfirm" type="button">تأكيد الخروج</button>
+    </div>
+  </dialog>
 </section>
 </main>
 </body>

@@ -322,7 +322,14 @@
 
   function init(){
     const loginParams=new URLSearchParams(location.search);
-    $("homeLogin")?.addEventListener("click",()=>openSharedAccount(currentGame()));
+    $("homeLogin")?.addEventListener("click",event=>{
+      const game=currentGame();
+      if(event.currentTarget.matches('a[href]')){
+        if(!game || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+      }
+      openSharedAccount(game);
+    });
     if(loginParams.get("login")==="1") openSharedAccount(currentGame());
     $("closeGamePlayer")?.addEventListener("click",closePlayer);
     window.addEventListener("popstate",()=>{

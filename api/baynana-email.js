@@ -61,6 +61,14 @@ async function accountProfile(db, id, name) {
   return { ok: true, account: 'email:' + id, name: name || 'لاعب' };
 }
 
+async function accountEmail(db, id) {
+  const saved = (await db.ref('baynanaEmailAuth/' + id + '/email').get()).val();
+  if (saved) return saved;
+  const legacy = (await db.ref('baynanaEmailPlayers/' + id + '/email').get()).val();
+  const email = typeof legacy === 'string' ? legacy.trim().toLowerCase() : '';
+  return email && sign('email:' + email) === id ? email : null;
+}
+
 function emailQuota(db, client, now) {
   const hour = Math.floor(now / (60 * minute));
   return db.ref('baynanaEmailHourlyQuota').transaction(current => {
@@ -90,6 +98,7 @@ module.exports = async (req, res) => {
       return reply(403, { error: 'origin' });
     }
     const { action, email: rawEmail, name: rawName, password, passwordConfirmation, challenge, code, resetToken } = req.body || {};
+    const includeProfileEmail = req.body?.includeProfileEmail === true;
     if (action === 'logout') {
       setSession(res, null);
       return reply(200, { ok: true });
@@ -99,10 +108,12 @@ module.exports = async (req, res) => {
       if (!session) return reply(401, { error: 'login_required' });
       const db = emailDatabase();
       if (!await isCurrentSession(db, session)) return reply(401, { error: 'login_required' });
-      const [profile, phone, available] = await Promise.all([
+      const [profile, phone, available, email] = await Promise.all([
         accountProfile(db, session.id), linkedPhone(db, session.id),
-        req.body?.checkPurchaseRecovery ? purchaseRecoveryAvailable(db, session.id) : false
+        req.body?.checkPurchaseRecovery ? purchaseRecoveryAvailable(db, session.id) : false,
+        includeProfileEmail ? accountEmail(db, session.id) : null
       ]);
+      if (includeProfileEmail) profile.email = email;
       return reply(200, { ...profile, phone, purchaseRecovery: available });
     }
     if (!['register', 'resend', 'verify', 'login', 'reset-send', 'reset-resend', 'reset-verify', 'reset-password'].includes(action)) {
@@ -142,15 +153,19 @@ module.exports = async (req, res) => {
 
     if (action === 'login') {
       if (!(await loginQuota(db, client, id, now)).committed) return reply(429, { error: 'rate' });
-      const { credential, sessionVersion, name: storedName = null, purchaseKey } = (await account.get()).val() || {};
+      const { credential, sessionVersion, name: storedName = null, purchaseKey, email: storedEmail } = (await account.get()).val() || {};
       const hash = await passwordHash(id, password, credential?.salt || '0'.repeat(32));
       if (!matches(hash, credential?.hash) || !matches(credentialProof(id, credential), credential.proof)) {
         return reply(401, { error: 'credentials' });
       }
+      const updates = {};
+      if (!purchaseKey) updates.purchaseKey = emailPurchaseKey(email);
+      if (!storedEmail) updates.email = email;
       const [profile] = await Promise.all([
         accountProfile(db, id, storedName),
-        purchaseKey ? null : account.child('purchaseKey').set(emailPurchaseKey(email))
+        Object.keys(updates).length ? account.update(updates) : null
       ]);
+      if (includeProfileEmail) profile.email = email;
       setSession(res, id, sessionVersion);
       return reply(200, profile);
     }
@@ -202,7 +217,7 @@ module.exports = async (req, res) => {
         }
         const active = {
           credential: { ...credential, proof: credentialProof(id, credential) },
-          purchaseKey: emailPurchaseKey(email), offersPurchaseRecovery: true, verifiedAt: now
+          email, purchaseKey: emailPurchaseKey(email), offersPurchaseRecovery: true, verifiedAt: now
         };
         if (pending.name) active.name = pending.name;
         return active;
@@ -215,6 +230,7 @@ module.exports = async (req, res) => {
       }
       if (!result.committed || !result.snapshot.child('credential').exists()) return reply(422, { error: 'code' });
       setSession(res, id);
+      if (includeProfileEmail) profile.email = email;
       return reply(200, { ...profile, name: result.snapshot.child('name').val() || profile.name, purchaseRecovery });
     }
 

@@ -2,6 +2,14 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const gamesStatus = $('zamnGamesStatus');
+  const accountTabs = $('baynanaAccountTabs');
+  const tabs = [...accountTabs.querySelectorAll('[role="tab"]')];
+  const moreRounds = $('accountMoreRounds');
+  const earlierRounds = $('accountEarlierRounds');
+  const logoutDialog = $('accountLogoutDialog');
+  const logoutStatus = $('accountLogoutStatus');
+  const logoutConfirm = $('accountLogoutConfirm');
+  const logoutCancel = $('accountLogoutCancel');
   const scripts = new Map();
   let view = 0;
   let profile;
@@ -50,7 +58,8 @@
     const requested = params.get('section') === 'zamn' && params.get('game');
     if (result.games.length || requested) await loadScript('/js/games.js');
     if (current !== view) return;
-    const target = window.ZAMN_GAMES?.find(game => game.slug === requested);
+    const activeRoute = new URLSearchParams(location.search);
+    const target = activeRoute.get('section') === 'zamn' && window.ZAMN_GAMES?.find(game => game.slug === activeRoute.get('game'));
     if (target) $('zamnAccountBack').href = target.path;
     const storeStatus = result.storeAvailable === false ? 'تعذّر عرض مشتريات المتجر حاليًا.' : '';
     if (!result.games.length) {
@@ -95,15 +104,19 @@
     try {
       const result = await request('/api/game-access', { action: 'baynana-rounds', emailAccount: account });
       if (current !== view) return;
-      const recent = [...result.rounds].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 3);
-      $('accountBaynanaRounds').replaceChildren(...recent.map(round => {
+      const rows = [...result.rounds].sort((a, b) => b.updatedAt - a.updatedAt).map(round => {
         const item = document.createElement('li');
         item.textContent = round.session.name;
         return item;
-      }));
-      status.textContent = recent.length ? '' : 'ما عندك جولات محفوظة حتى الآن.';
-    } catch {
-      if (current === view) status.textContent = 'تعذّر تحميل الجولات. افتح ألعابي السابقة للمحاولة مجددًا.';
+      });
+      $('accountBaynanaRounds').replaceChildren(...rows.slice(0, 3));
+      earlierRounds.replaceChildren(...rows.slice(3));
+      moreRounds.hidden = rows.length <= 3;
+      status.textContent = rows.length ? '' : 'ما عندك جولات محفوظة حتى الآن.';
+    } catch (error) {
+      if (current !== view) return;
+      if (error.status === 401) return leaveDashboard();
+      status.textContent = 'تعذّر تحميل الجولات. حاول تحديث الصفحة.';
     }
   }
 
@@ -113,29 +126,77 @@
     onLogout();
   }
 
-  function show(currentProfile) {
-    const current = ++view;
-    profile = currentProfile;
-    $('sharedAccountName').textContent = currentProfile.name;
-    $('sharedAccountStatus').textContent = '';
-    $('zamnAccountGames').replaceChildren();
-    $('accountBaynanaRounds').replaceChildren();
-    loadLibrary(currentProfile.account, current);
-    loadRounds(currentProfile.account, current);
+  function selectAccountTab(selected) {
+    for (const tab of tabs) {
+      const active = tab === selected;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      $(tab.getAttribute('aria-controls')).hidden = !active;
+    }
   }
 
-  $('sharedAccountLogout').addEventListener('click', async event => {
-    const button = event.currentTarget;
-    const status = $('sharedAccountStatus');
-    button.disabled = true;
-    status.textContent = 'جارٍ تسجيل الخروج…';
+  accountTabs.addEventListener('click', event => {
+    const tab = event.target.closest('[role="tab"]');
+    if (tab) selectAccountTab(tab);
+  });
+
+  accountTabs.addEventListener('keydown', event => {
+    const index = tabs.indexOf(event.target);
+    const next = {
+      ArrowLeft: (index + 1) % tabs.length,
+      ArrowRight: (index + tabs.length - 1) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1
+    }[event.key];
+    if (index === -1 || next === undefined) return;
+    event.preventDefault();
+    selectAccountTab(tabs[next]);
+    tabs[next].focus();
+  });
+
+  function show(currentProfile, zamn) {
+    const current = ++view;
+    profile = currentProfile;
+    const name = String(currentProfile.name || '').trim();
+    $('sharedAccountName').textContent = name || 'لاعب';
+    $('sharedAccountStatus').textContent = '';
+    gamesStatus.textContent = '';
+    $('accountBaynanaStatus').textContent = '';
+    $('zamnAccountGames').replaceChildren();
+    $('accountBaynanaRounds').replaceChildren();
+    earlierRounds.replaceChildren();
+    moreRounds.hidden = true;
+    moreRounds.open = false;
+    if (zamn) loadLibrary(profile.account, current);
+    else {
+      $('baynanaProfileName').textContent = name || 'لاعب';
+      $('baynanaProfileEmail').textContent = profile.email || 'يظهر بريدك بعد تسجيل الدخول مرة ثانية.';
+      selectAccountTab(tabs[0]);
+      loadRounds(profile.account, current);
+    }
+  }
+
+  $('sharedAccountLogout').addEventListener('click', () => {
+    if (logoutConfirm.disabled || logoutDialog.open) return;
+    logoutStatus.textContent = '';
+    logoutDialog.showModal();
+  });
+  logoutCancel.addEventListener('click', () => logoutDialog.close());
+  logoutDialog.addEventListener('cancel', event => {
+    if (logoutConfirm.disabled) event.preventDefault();
+  });
+  logoutConfirm.addEventListener('click', async () => {
+    if (logoutConfirm.disabled) return;
+    const current = view;
+    logoutConfirm.disabled = logoutCancel.disabled = true;
+    logoutStatus.textContent = 'جارٍ تسجيل الخروج…';
     try {
       await request('/api/baynana-email', { action: 'logout' }, 5000);
-      leaveDashboard();
+      if (current === view) leaveDashboard();
     } catch {
-      status.textContent = 'تعذّر تسجيل الخروج. حاول مرة ثانية.';
+      if (current === view) logoutStatus.textContent = 'تعذّر تسجيل الخروج. حاول مرة ثانية.';
     } finally {
-      button.disabled = false;
+      logoutConfirm.disabled = logoutCancel.disabled = false;
     }
   });
 

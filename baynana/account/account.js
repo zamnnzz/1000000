@@ -1,14 +1,14 @@
 (() => {
   "use strict";
   const $=id=>document.getElementById(id);
-  const params=new URLSearchParams(location.search);
-  const zamn=params.get("section")==="zamn";
+  const zamn=new URLSearchParams(location.search).get("section")==="zamn";
   const content=document.querySelector(".account-content");
   const sessionPanel=$("accountSessionPanel");
   const sessionStatus=$("accountSessionStatus");
   const sessionActions=$("accountSessionActions");
-  const sessionPreview=$("accountSessionPreview");
   const dashboard=$("sharedAccountDashboard");
+  const profileEmail=$("baynanaProfileEmail");
+  const logoutDialog=$("accountLogoutDialog");
   const recovery=$("recoverPurchases");
   const recoveryForm=$("purchaseRecoveryPhone");
   const recoveryStatus=$("recoveryStatus");
@@ -58,21 +58,18 @@
   let busy=false;
   let revision=0;
 
-  if(zamn){
-    $("sharedAccountSections").prepend($("zamnAccountSection"));
-  }else{
-    $("sharedAccountSections").prepend($("baynanaAccountSection"));
-    if(document.referrer){
-      const source=new URL(document.referrer);
-      if(source.origin===location.origin && source.pathname==="/baynana/" && !source.searchParams.has("account")){
-        const back=$("baynanaAccountBack");
-        if(source.searchParams.get("history")==="1") back.href="/baynana/?history=1";
-        back.addEventListener("click",event=>{
-          if(history.length<=1 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          history.back();
-        });
-      }
+  $(zamn?"zamnAccountSection":"baynanaAccountSection").hidden=false;
+
+  if(!zamn&&document.referrer){
+    const source=new URL(document.referrer);
+    if(source.origin===location.origin && source.pathname==="/baynana/" && !source.searchParams.has("account")){
+      const back=$("baynanaAccountBack");
+      if(source.searchParams.get("history")==="1") back.href="/baynana/?history=1";
+      back.addEventListener("click",event=>{
+        if(history.length<=1 || event.button!==0 || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        history.back();
+      });
     }
   }
 
@@ -202,7 +199,7 @@
     }else{
       recoveringProfile=null;
       sessionStorage.removeItem(recoveryKey);
-      window.ZamnDashboard.show(profile);
+      window.ZamnDashboard.show(profile,zamn);
     }
   }
 
@@ -225,14 +222,17 @@
   }
 
   function showLogin(){
+    if(logoutDialog.open) logoutDialog.close();
+    profileEmail.textContent="";
     sessionPanel.hidden=dashboard.hidden=recovery.hidden=true;
     stage.hidden=false;
   }
 
   function showSessionPanel(){
+    if(logoutDialog.open) logoutDialog.close();
+    profileEmail.textContent="";
     stage.hidden=dashboard.hidden=recovery.hidden=true;
     sessionActions.hidden=true;
-    sessionPreview.hidden=false;
     sessionStatus.textContent="جارٍ فتح حسابك…";
     sessionPanel.hidden=false;
   }
@@ -242,7 +242,7 @@
     const pendingAccount=sessionStorage.getItem(recoveryKey);
     showSessionPanel();
     try{
-      const profile=await window.ZamnDashboard.request("/api/baynana-email",{action:"session",checkPurchaseRecovery:Boolean(pendingAccount)},8000);
+      const profile=await window.ZamnDashboard.request("/api/baynana-email",{action:"session",checkPurchaseRecovery:Boolean(pendingAccount),includeProfileEmail:!zamn},8000);
       if(revision!==current) return;
       showAccount(profile,pendingAccount===profile.account&&profile.purchaseRecovery);
     }catch(error){
@@ -254,7 +254,6 @@
         return;
       }
       sessionStatus.textContent="تعذّر فتح حسابك الآن.";
-      sessionPreview.hidden=true;
       sessionActions.hidden=false;
     }
   }
@@ -309,7 +308,7 @@
     try{
       const response=await fetch("/api/baynana-email",{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action,...data}),signal:controller.signal
+        body:JSON.stringify({action,...data,includeProfileEmail:!zamn}),signal:controller.signal
       });
       const result=await response.json();
       if(!response.ok || !result.ok){
@@ -431,6 +430,9 @@
   });
   window.addEventListener("pageshow",event=>{
     if(event.persisted&&stage.hidden) restoreSession();
+  });
+  window.addEventListener("storage",event=>{
+    if(event.key==="baynanaEmailAccount"&&(!dashboard.hidden||!recovery.hidden)) restoreSession();
   });
   restoreSession();
 })();
