@@ -1,4 +1,4 @@
-@font-face{font-family:BaynanaPromo;src:url('/baynana/assets/lalezar-0.woff2') format('woff2');font-display:swap}
+@font-face{font-family:BaynanaPromo;src:url('/baynana/assets/lalezar.woff2') format('woff2'),url('/baynana/assets/lalezar-0.woff2') format('truetype');font-display:swap}
 .baynana-promo{position:relative;display:grid;grid-template-columns:110px minmax(0,1fr) auto;align-items:center;gap:22px;max-width:820px;margin-top:28px;padding:22px 26px;background:linear-gradient(120deg,#ffc38c,#ee9b62);border:1px solid #ffe1bd;border-radius:22px;color:#35203e;text-decoration:none;box-shadow:0 10px 28px #240b4433;isolation:isolate;transition:transform .2s,box-shadow .2s;text-align:right}
 .baynana-promo:hover{transform:translateY(-3px);box-shadow:0 14px 32px #240b4444}
 .baynana-promo:focus-visible{outline:3px solid #fff;outline-offset:5px}

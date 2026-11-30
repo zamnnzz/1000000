@@ -3,5 +3,5 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url(lalezar-0.woff2) format('truetype');
+  src: url(lalezar.woff2) format('woff2'), url(lalezar-0.woff2) format('truetype');
 }
