@@ -4,6 +4,10 @@
   const params=new URLSearchParams(location.search);
   const zamn=params.get("section")==="zamn";
   const content=document.querySelector(".account-content");
+  const sessionPanel=$("accountSessionPanel");
+  const sessionStatus=$("accountSessionStatus");
+  const sessionActions=$("accountSessionActions");
+  const sessionPreview=$("accountSessionPreview");
   const dashboard=$("sharedAccountDashboard");
   const recovery=$("recoverPurchases");
   const recoveryForm=$("purchaseRecoveryPhone");
@@ -53,8 +57,6 @@
   let resetToken;
   let busy=false;
   let revision=0;
-  let formStarted=false;
-  stage.addEventListener("focusin",()=>{ formStarted=true; },{once:true});
 
   if(zamn){
     $("sharedAccountSections").prepend($("zamnAccountSection"));
@@ -157,7 +159,6 @@
   });
 
   function selectMode(next,focus=true){
-    if(focus) formStarted=true;
     mode=next;
     pending=resetToken=null;
     const signingUp=next==="register";
@@ -191,7 +192,7 @@
     revision++;
     localStorage.setItem("baynanaEmailAccount",profile.account);
     localStorage.setItem("baynanaEmailPlayerName",profile.name);
-    stage.hidden=true;
+    stage.hidden=sessionPanel.hidden=true;
     recovery.hidden=!offerRecovery;
     dashboard.hidden=offerRecovery;
     if(offerRecovery){
@@ -219,9 +220,43 @@
     recoveringProfile=null;
     recoveryForm.reset();
     recoveryStatus.textContent="";
-    dashboard.hidden=recovery.hidden=true;
-    stage.hidden=false;
+    showLogin();
     selectMode("login",false);
+  }
+
+  function showLogin(){
+    sessionPanel.hidden=dashboard.hidden=recovery.hidden=true;
+    stage.hidden=false;
+  }
+
+  function showSessionPanel(){
+    stage.hidden=dashboard.hidden=recovery.hidden=true;
+    sessionActions.hidden=true;
+    sessionPreview.hidden=false;
+    sessionStatus.textContent="جارٍ فتح حسابك…";
+    sessionPanel.hidden=false;
+  }
+
+  async function restoreSession(){
+    const current=++revision;
+    const pendingAccount=sessionStorage.getItem(recoveryKey);
+    showSessionPanel();
+    try{
+      const profile=await window.ZamnDashboard.request("/api/baynana-email",{action:"session",checkPurchaseRecovery:Boolean(pendingAccount)},8000);
+      if(revision!==current) return;
+      showAccount(profile,pendingAccount===profile.account&&profile.purchaseRecovery);
+    }catch(error){
+      if(revision!==current) return;
+      if(error.status===401){
+        if(localStorage.getItem("baynanaEmailAccount")) clearStoredAccount();
+        sessionStorage.removeItem(recoveryKey);
+        showLogin();
+        return;
+      }
+      sessionStatus.textContent="تعذّر فتح حسابك الآن.";
+      sessionPreview.hidden=true;
+      sessionActions.hidden=false;
+    }
   }
 
   async function finishRecovery(skip){
@@ -383,14 +418,19 @@
   selectMode("login",false);
   stage.querySelectorAll('button[type="submit"]').forEach(button=>button.disabled=false);
   window.ZamnDashboard.onLogout(signedOut);
-  const cachedAccount=localStorage.getItem("baynanaEmailAccount");
-  if(cachedAccount){
-    const before=revision;
-    const pendingAccount=sessionStorage.getItem(recoveryKey);
-    window.ZamnDashboard.request("/api/baynana-email",{action:"session",checkPurchaseRecovery:Boolean(pendingAccount)},5000).then(profile=>{
-      if(revision===before&&!busy&&!formStarted) showAccount(profile,pendingAccount===profile.account&&profile.purchaseRecovery);
-    }).catch(error=>{
-      if(revision===before&&!busy&&error.status===401&&localStorage.getItem("baynanaEmailAccount")===cachedAccount) clearStoredAccount();
-    });
-  }
+  $("accountSessionRetry").addEventListener("click",restoreSession);
+  $("accountSessionLogin").addEventListener("click",()=>{
+    showLogin();
+    selectMode("login");
+  });
+  window.addEventListener("pagehide",event=>{
+    if(event.persisted&&stage.hidden){
+      revision++;
+      showSessionPanel();
+    }
+  });
+  window.addEventListener("pageshow",event=>{
+    if(event.persisted&&stage.hidden) restoreSession();
+  });
+  restoreSession();
 })();

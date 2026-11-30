@@ -55,7 +55,7 @@
     const storeStatus = result.storeAvailable === false ? 'تعذّر عرض مشتريات المتجر حاليًا.' : '';
     if (!result.games.length) {
       games.replaceChildren();
-      gamesStatus.textContent = storeStatus || 'ما عندك ألعاب محفوظة في حسابك حتى الآن.';
+      gamesStatus.textContent = storeStatus || 'ما عندك مشتريات في ألعاب زامن حاليًا.';
       return;
     }
     const owned = new Set(result.games);
@@ -76,10 +76,10 @@
     gamesStatus.textContent = storeStatus;
   }
 
-  async function loadLibrary(current) {
-    gamesStatus.textContent = 'جارٍ تحميل ألعابك…';
+  async function loadLibrary(account, current) {
+    gamesStatus.textContent = 'جارٍ تحميل مشتريات ألعاب زامن…';
     try {
-      const result = await request('/api/game-access', { action: 'library' });
+      const result = await request('/api/game-access', { action: 'library', emailAccount: account });
       if (current !== view) return;
       await renderGames(result, current);
     } catch (error) {
@@ -120,7 +120,7 @@
     $('sharedAccountStatus').textContent = '';
     $('zamnAccountGames').replaceChildren();
     $('accountBaynanaRounds').replaceChildren();
-    loadLibrary(current);
+    loadLibrary(currentProfile.account, current);
     loadRounds(currentProfile.account, current);
   }
 

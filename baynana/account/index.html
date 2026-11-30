@@ -14,17 +14,17 @@
       document.querySelector('link[rel="icon"]').href = '/favicon.png';
     }
   </script>
-  <link rel="stylesheet" href="./account.css?v=193-shared-form">
-  <script defer src="./dashboard.js?v=193-auth-database"></script>
-  <script defer src="./account.js?v=193-auth-database"></script>
+  <link rel="stylesheet" href="./account.css?v=193-account-library">
+  <script defer src="./dashboard.js?v=193-account-library"></script>
+  <script defer src="./account.js?v=193-account-library"></script>
 </head>
 <body>
 <header class="account-header" id="zamnAccountHeader">
   <div class="account-header-inner">
     <a id="zamnAccountBack" class="account-back" href="/"><span aria-hidden="true">→</span> رجوع</a>
-    <nav class="account-section-nav" aria-label="أقسام الموقع">
+    <nav class="account-section-nav" aria-label="أقسام الحساب">
       <span aria-current="true">ألعاب زامن</span>
-      <a href="/baynana/"><strong>بيننا تحدّي</strong></a>
+      <a href="/baynana/account/">بيننا تحدّي</a>
     </nav>
     <span class="account-brand">
       <strong>ألعاب زامن</strong>
@@ -35,13 +35,32 @@
 <header class="account-header" id="baynanaAccountHeader">
   <div class="account-header-inner">
     <a id="baynanaAccountBack" class="account-back" href="/baynana/"><span aria-hidden="true">→</span> رجوع</a>
+    <nav class="account-section-nav" aria-label="أقسام الحساب">
+      <a href="/baynana/account/?section=zamn">ألعاب زامن</a>
+      <span aria-current="true">بيننا تحدّي</span>
+    </nav>
     <span class="account-brand">
       <img id="sharedAccountLogo" src="/baynana/assets/baynana-wordmark-v2.webp" alt="بيننا تحدّي" width="142" height="52" decoding="async">
     </span>
   </div>
 </header>
 <main class="account-content">
-<section class="account-card" id="baynanaEmailStage">
+<section class="account-dashboard" id="accountSessionPanel" aria-labelledby="accountSessionTitle">
+  <header class="account-card dashboard-profile account-session-profile">
+    <div>
+      <h1 id="accountSessionTitle">حسابي</h1>
+      <p id="accountSessionStatus" role="status">جارٍ فتح حسابك…</p>
+    </div>
+    <div id="accountSessionActions" class="account-session-actions" hidden>
+      <button class="account-secondary" id="accountSessionRetry" type="button">حاول مرة ثانية</button>
+      <button class="account-secondary" id="accountSessionLogin" type="button">تسجيل الدخول</button>
+    </div>
+  </header>
+  <div class="account-card account-session-preview" id="accountSessionPreview" aria-hidden="true">
+    <span></span><span></span><span></span>
+  </div>
+</section>
+<section class="account-card" id="baynanaEmailStage" hidden>
 <svg class="baynana-icon-definitions" width="0" height="0" aria-hidden="true" focusable="false">
 <symbol id="baynana-eye-open" viewBox="0 0 24 24">
 <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/>
@@ -133,9 +152,14 @@
   </header>
   <div id="sharedAccountSections" class="account-sections">
     <section class="account-card" id="zamnAccountSection" aria-labelledby="zamnAccountTitle">
-      <h2 id="zamnAccountTitle">مشتريات ألعاب زامن</h2>
-      <ul id="zamnAccountGames" class="account-games"></ul>
-      <p class="account-help dashboard-status" id="zamnGamesStatus" role="status"></p>
+      <div class="account-section-heading">
+        <h2 id="zamnAccountTitle">مشتريات ألعاب زامن</h2>
+        <a class="account-secondary" href="/#games-list">استعرض ألعاب زامن</a>
+      </div>
+      <div class="account-library">
+        <ul id="zamnAccountGames" class="account-games"></ul>
+        <p class="account-help dashboard-status" id="zamnGamesStatus" role="status"></p>
+      </div>
       <form method="post" action="/api/game-access" id="accountCodeForm">
         <label for="emailAccountGameCode">كود اللعبة أو الباقة</label>
         <div class="account-code-row">
@@ -143,13 +167,21 @@
           <button class="account-submit" type="submit">تفعيل الكود</button>
         </div>
       </form>
-      <a class="account-secondary" href="/#games-list" target="_top">استعرض ألعاب زامن</a>
     </section>
     <section class="account-card" id="baynanaAccountSection" aria-labelledby="baynanaAccountTitle">
-      <h2 id="baynanaAccountTitle">بيننا تحدّي</h2>
-      <ul class="account-rounds" id="accountBaynanaRounds"></ul>
-      <p class="account-help dashboard-status" id="accountBaynanaStatus" role="status"></p>
-      <a class="account-secondary" href="/baynana/?history=1" target="_top">ألعابي السابقة</a>
+      <div class="account-section-heading">
+        <h2 id="baynanaAccountTitle">مشتريات بيننا تحدّي</h2>
+        <a class="account-secondary" href="/baynana/">العب بيننا تحدّي</a>
+      </div>
+      <p class="account-help account-empty" id="baynanaPurchasesStatus">شراء باقات بيننا تحدّي غير متاح حاليًا.</p>
+      <section class="account-history" aria-labelledby="accountRoundsTitle">
+        <div class="account-section-heading">
+          <h3 id="accountRoundsTitle">جولاتك المحفوظة</h3>
+          <a href="/baynana/?history=1">كل الجولات</a>
+        </div>
+        <ul class="account-rounds" id="accountBaynanaRounds"></ul>
+        <p class="account-help dashboard-status" id="accountBaynanaStatus" role="status"></p>
+      </section>
     </section>
   </div>
 </section>

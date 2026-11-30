@@ -14,6 +14,9 @@
   --account-button: #392142;
   --account-button-hover: #50365c;
   --account-button-ink: #fff4dc;
+  --account-profile: radial-gradient(ellipse at 12% 0, #ffcf9b80, transparent 60%), linear-gradient(120deg, #f7b278, #ee9860);
+  --account-profile-ink: #2c1537;
+  --account-profile-line: #653d4140;
   background: #fff4dc;
   color: #2c1537;
   font: 16px/1.45 system-ui, sans-serif;
@@ -213,15 +216,41 @@ body:has(#sharedAccountDashboard[hidden]) .account-section-nav { display: none; 
 .baynana-icon-definitions { position: absolute; }
 .baynana-password-toggle svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 
-.account-dashboard, .account-sections { display: grid; gap: 16px; }
-.account-content:has(.account-dashboard:not([hidden])) { width: min(100%, 700px); }
-.dashboard-profile { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.account-dashboard, .account-sections { display: grid; gap: clamp(16px, 3vw, 24px); }
+.account-content:has(.account-dashboard:not([hidden])) { width: min(100%, 1120px); }
+.dashboard-profile {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 132px;
+  padding: clamp(20px, 4vw, 36px);
+  border-color: var(--account-profile-line);
+  background: var(--account-profile);
+  color: var(--account-profile-ink);
+}
 .dashboard-profile h1, .dashboard-profile p, .account-card h2 { margin: 0; }
-.dashboard-profile h1 { font-size: 1.55rem; }
+.dashboard-profile h1 { font-size: clamp(1.85rem, 5vw, 2.75rem); line-height: 1.2; }
+.dashboard-profile p:not(:empty) { margin-block-start: 5px; }
 .dashboard-profile p, .account-card li { overflow-wrap: anywhere; }
-.account-card h2 { font-size: 1.25rem; }
+.dashboard-profile .account-secondary {
+  border-color: var(--account-profile-line);
+  background: #ffffff24;
+  color: inherit;
+}
+.dashboard-profile .account-secondary:hover { background: #ffffff38; }
+.dashboard-profile :focus-visible { outline-color: currentColor; }
+.account-card h2 { font-size: clamp(1.2rem, 2.8vw, 1.5rem); }
 .dashboard-status { grid-column: 1 / -1; }
 .dashboard-status:empty { display: none; }
+
+.account-session-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-session-preview { min-height: 136px; align-content: center; }
+.account-session-preview span { width: min(78%, 295px); height: 14px; border-radius: 20px; background: var(--account-soft); }
+.account-session-preview span:first-child { width: min(46%, 165px); height: 19px; }
+.account-session-preview span:last-child { width: min(59%, 225px); }
+@media (max-width: 520px) {
+  .account-session-profile:has(.account-session-actions:not([hidden])) { grid-template-columns: 1fr; }
+}
+
 .account-secondary {
   display: inline-grid;
   width: fit-content;
@@ -236,124 +265,76 @@ body:has(#sharedAccountDashboard[hidden]) .account-section-nav { display: none; 
   text-decoration: none;
 }
 .account-secondary:hover { background: var(--account-soft); }
+.account-section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+.account-library { display: grid; align-content: start; gap: 10px; min-width: 0; }
 .account-games, .account-rounds { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.account-games:empty, .account-rounds:empty { display: none; }
 .account-games { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
 .account-games a {
   display: flex;
-  gap: 10px;
+  gap: 11px;
   align-items: center;
-  min-height: 60px;
-  padding: 5px 8px;
-  border: 1px solid #d6bfdc;
-  border-radius: 12px;
+  min-height: 68px;
+  padding: 8px;
+  border: 1px solid var(--account-line);
+  border-radius: 14px;
+  background: var(--account-field);
   color: inherit;
   text-decoration: none;
   font-weight: 700;
 }
+.account-games a:hover { background: var(--account-soft); }
+.account-games a::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-inline: auto 8px;
+  border-block-end: 2px solid var(--account-link);
+  border-inline-end: 2px solid var(--account-link);
+  transform: rotate(45deg);
+}
 .account-games img { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; }
-.account-rounds li { padding-block: 6px; border-bottom: 1px solid #eadeea; }
+.account-empty { margin: 0; padding: 14px 16px; border: 1px solid var(--account-line); border-radius: 12px; background: var(--account-field); }
+.account-history { display: grid; gap: 8px; padding-block-start: 14px; border-block-start: 1px solid var(--account-line); }
+.account-history h3 { margin: 0; font-size: 1rem; }
+.account-history .account-section-heading a { padding-block: 6px; color: var(--account-link); font-size: .9rem; text-underline-offset: 3px; }
+.account-rounds li { padding-block: 6px; border-bottom: 1px solid var(--account-line); }
+#accountCodeForm {
+  align-self: start;
+  padding: 12px;
+  border: 1px solid var(--account-line);
+  border-radius: 12px;
+  background: var(--account-field);
+}
 .account-code-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.account-code-row button { margin: 0 0 4px; padding: 0 12px; }
+.account-code-row button { margin: 0; padding: 0 12px; }
+
+@media (min-width: 770px) {
+  #zamnAccountSection { grid-template-columns: minmax(0, 1fr) minmax(240px, 31%); }
+  #zamnAccountSection .account-section-heading { grid-column: 1 / -1; }
+}
 
 .zamn-account-context {
-  --zamn-ink: #321557;
-  --zamn-muted: #655773;
-  --zamn-paper: #fff;
-  --zamn-background: #f4f0ff;
-  --zamn-line: #e7dbf5;
-  --zamn-brand: #6d28d9;
-  --zamn-soft: #f5edff;
   --account-header: linear-gradient(105deg, #6b39bd, #48217f);
   --account-header-ink: #fff;
   --account-header-line: #ffffff50;
-  --account-panel: var(--zamn-paper);
-  --account-line: var(--zamn-line);
+  --account-panel: #fff;
+  --account-line: #e7dbf5;
   --account-field: #fcfaff;
   --account-field-line: #dcd0e8;
-  --account-muted: var(--zamn-muted);
+  --account-muted: #655773;
   --account-link: #4b2478;
   --account-soft: #f5f0fa;
-  --account-selected: var(--zamn-soft);
+  --account-selected: #f5edff;
   --account-focus: #6d28d9;
-  --account-button: var(--zamn-brand);
+  --account-button: #6d28d9;
   --account-button-hover: #4d237c;
   --account-button-ink: #fff;
-  background: var(--zamn-background);
-  color: var(--zamn-ink);
-}
-
-.zamn-account-context .account-content:has(.account-dashboard:not([hidden])) { width: min(100%, 1240px); }
-.zamn-account-context .account-dashboard,
-.zamn-account-context .account-sections { gap: clamp(16px, 3vw, 24px); }
-
-.zamn-account-context .dashboard-profile {
-  padding: clamp(20px, 4vw, 38px);
-  border-color: #593299;
-  background: linear-gradient(90deg, #6b39bd, #51258f 65%, #48217f);
-  color: #fff;
-}
-.zamn-account-context .dashboard-profile h1 {
-  margin-bottom: 5px;
-  font-size: clamp(2rem, 5vw, 3.125rem);
-  line-height: 1.15;
-}
-.zamn-account-context .dashboard-profile p { color: #f4e9ff; }
-.zamn-account-context :is(.account-card h2, .dashboard-profile h1) { font-weight: 900; }
-.zamn-account-context #sharedAccountName { font-size: 1.075rem; }
-.zamn-account-context .account-card h2 { font-size: clamp(1.25rem, 2.8vw, 1.55rem); }
-
-.zamn-account-context #zamnAccountSection,
-.zamn-account-context #baynanaAccountSection { grid-template-columns: minmax(0, 1fr) auto; }
-.zamn-account-context .account-games,
-.zamn-account-context .account-rounds,
-.zamn-account-context #accountCodeForm { grid-column: 1 / -1; }
-
-.zamn-account-context .account-games { grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 12px; }
-.zamn-account-context .account-games a {
-  gap: 12px;
-  min-height: 80px;
-  padding: 9px;
-  border-color: var(--zamn-line);
-  border-radius: 14px;
-  background: #faf8fd;
-}
-.zamn-account-context .account-games a:hover { border-color: #ceb5e8; background: var(--zamn-soft); }
-.zamn-account-context .account-games a::after {
-  content: '←';
-  margin-inline-start: auto;
-  padding-inline: 5px;
-  color: var(--zamn-brand);
-}
-.zamn-account-context .account-games img { width: 60px; height: 60px; border-radius: 10px; }
-.zamn-account-context .account-games:empty,
-.zamn-account-context .account-rounds:empty { display: none; }
-.zamn-account-context .account-sections > section > a { grid-column: 2; grid-row: 1; align-self: start; }
-.zamn-account-context #accountCodeForm {
-  padding-top: 16px;
-  border-top: 1px solid var(--zamn-line);
-}
-.zamn-account-context .account-code-row { width: min(100%, 450px); }
-.zamn-account-context .account-code-row button { margin: 0; }
-
-@media (min-width: 780px) {
-  .zamn-account-context #zamnAccountSection { grid-template-columns: minmax(0, 1fr) minmax(255px, 31%); }
-  .zamn-account-context #zamnAccountSection > a { justify-self: end; }
-  .zamn-account-context :is(.account-games, #zamnGamesStatus) { grid-column: 1; }
-  .zamn-account-context #accountCodeForm {
-    grid-column: 2;
-    grid-row: 2 / span 2;
-    align-self: start;
-    padding: 16px;
-    border: 1px solid var(--zamn-line);
-    border-radius: 14px;
-    background: #faf8fd;
-  }
-}
-
-@media (max-width: 510px) {
-  .zamn-account-context #zamnAccountSection,
-  .zamn-account-context #baynanaAccountSection { grid-template-columns: 1fr; }
-  .zamn-account-context .account-sections > section > a { grid-column: 1; grid-row: auto; }
+  --account-profile: radial-gradient(ellipse at 12% 0, #bb96ff50, transparent 60%), linear-gradient(120deg, #6b39bd, #48217f);
+  --account-profile-ink: #fff;
+  --account-profile-line: #ffffff45;
+  background: #f4f0ff;
+  color: #321557;
 }
 
 .recovery-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 8px; }
