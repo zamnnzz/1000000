@@ -23,48 +23,56 @@ document.querySelectorAll('.time-package-select').forEach(button=>button.addEven
 (()=>{'use strict';const $=id=>document.getElementById(id),ar=n=>new Intl.NumberFormat('ar-SA').format(n);const categories=[
   {
     "id": 24,
+    "preview": "auction-cover-v1",
     "name": "المزاد",
     "tone": "#fff0d3",
     "art": "<img src=\"assets/categories/auction-cover-v1.webp\" width=\"720\" height=\"900\" alt=\"المزاد\">"
   },
   {
     "id": 25,
+    "preview": "currencies-cover-v3",
     "name": "عملات",
     "tone": "#fff0d3",
     "art": "<img src=\"assets/categories/currencies-cover-v3.webp\" width=\"720\" height=\"900\" alt=\"عملات\">"
   },
   {
     "id": 7,
+    "preview": "football-portrait",
     "name": "كرة القدم",
     "tone": "#f1d2b0",
     "art": "<img src=\"assets/categories/football-portrait.webp?v=61f80e556b65\" width=\"650\" height=\"850\" alt=\"كرة القدم\">"
   },
   {
     "id": 10,
+    "preview": "logo-cover-v3",
     "name": "وش اللوغو",
     "tone": "#d9c7e8",
     "art": "<img src=\"assets/categories/logo-cover-v3.webp\" width=\"640\" height=\"800\" alt=\"وش اللوغو\">"
   },
   {
     "id": 11,
+    "preview": "character-cover-v5",
     "name": "اسم الشخصية",
     "tone": "#f1d2b0",
     "art": "<img src=\"assets/categories/character-cover-v5.webp\" width=\"640\" height=\"800\" alt=\"اسم الشخصية\">"
   },
   {
     "id": 12,
+    "preview": "picture-cover",
     "name": "تحدي الصور",
     "tone": "#e9dcb5",
     "art": "<img src=\"assets/categories/picture-cover.webp\" width=\"640\" height=\"800\" alt=\"تحدي الصور\">"
   },
   {
     "id": 13,
+    "preview": "baloot-cover-v2",
     "name": "بلوت",
     "tone": "#f1d2b0",
     "art": "<img src=\"assets/categories/baloot-cover-v2.webp\" width=\"640\" height=\"800\" alt=\"بلوت\">"
   },
   {
     "id": 14,
+    "preview": "ramadan-cover",
     "name": "بوسترات رمضان",
     "tone": "#d9c7e8",
     "art": "<img src=\"assets/categories/ramadan-cover.webp\" width=\"640\" height=\"800\" alt=\"بوسترات رمضان\">"
@@ -193,18 +201,29 @@ function categoryInfoButton(name) {
   return info;
 }
 
+function renderLandingCover(container, category, width, alt) {
+  if (!category.preview) {
+    container.innerHTML = lazyCategoryArt(category.art);
+    return;
+  }
+  const image = document.createElement('img');
+  image.width = width;
+  image.height = width * 5 / 4;
+  image.loading = 'lazy';
+  image.decoding = 'async';
+  image.alt = alt;
+  image.draggable = false;
+  image.src = '/images/site/challenge-categories/' + category.preview + '-' + width + '.webp';
+  container.append(image);
+}
+
 const phoneCategories = document.querySelector('.hero-mobile-categories');
 if (phoneCategories) {
   for (const category of categories.slice(0, 6)) {
     const tile = document.createElement('div');
     tile.className = 'hero-mobile-category';
     const cover = document.createElement('div');
-    cover.innerHTML = category.art;
-    const image = cover.querySelector('img');
-    if (image) {
-      image.alt = '';
-      image.loading = 'lazy';
-    }
+    renderLandingCover(cover, category, 160, '');
     const title = document.createElement('span');
     title.textContent = category.name;
     tile.append(cover, title);
@@ -220,13 +239,8 @@ for (const category of categories.slice(0, 8)) {
   card.style.setProperty('--card-tone', category.tone);
   const art = document.createElement('div');
   art.className = 'category-peek-art';
-  art.innerHTML = lazyCategoryArt(category.art);
+  renderLandingCover(art, category, 400, category.name);
   art.classList.toggle('category-without-art', !category.art);
-  const image = art.querySelector('img');
-  if (image) {
-    image.loading = 'lazy';
-    image.draggable = false;
-  }
   const copy = document.createElement('div');
   copy.className = 'category-peek-copy';
   const title = document.createElement('h3');

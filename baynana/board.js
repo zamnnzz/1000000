@@ -115,12 +115,17 @@ function renderHistory(message) {
       if (!viewingHistory) {
         action.disabled = true;
         const loaded = await window.loadBaynanaRound(async () => {
+          const played = new Set(current.used);
           if (!current.session.questionIds) {
             const phone = localStorage.getItem('baynanaEmailAccount');
             const previousIds = phone ? await window.BaynanaAvailability.usedQuestions(phone) : undefined;
             window.assignBaynanaRound(current.session, previousIds);
+          } else {
+            current.session.questionIds = window.BaynanaQuestions.replaceMissing(
+              current.session.categories.flat(), current.session.questionIds, played
+            );
           }
-          return { questionIds: current.session.questionIds, played: new Set(current.used) };
+          return { questionIds: current.session.questionIds, played };
         });
         action.disabled = false;
         if (!loaded) {
@@ -338,18 +343,34 @@ function questionImage(content, record, answer = false, grouped = false) {
   if (['game-poster', 'player-number', 'image-zoom'].includes(record.categoryId)) frame.classList.add('bank-game-poster');
   if (logoChoices) frame.classList.add('bank-logo-choices');
   const picture = el('img');
-  const original = new URL(source, new URL("/baynana/", location.origin)).href;
-  const cached = window.BaynanaQuestions.mediaUrl(source);
+  const original = window.BaynanaQuestions.imageUrl(source);
+  const tile = el('div', 'bank-image-tile');
+  const preview = grouped ? frame : imageZoomTrigger(frame);
+  const notice = el('span', 'bank-media-error');
+  const retry = el('button', 'result-button result-secondary', 'إعادة تحميل الصورة');
+  notice.setAttribute('role', 'status');
+  retry.type = 'button';
+  notice.hidden = retry.hidden = true;
   picture.addEventListener('error', () => {
-    if (picture.getAttribute('src') === cached && cached !== original) {
-      picture.src = original;
-      return;
-    }
-    const notice = el('span', 'bank-media-error', 'تعذّر عرض الصورة');
-    notice.setAttribute('role', 'status');
-    frame.replaceChildren(notice);
+    preview.hidden = true;
+    notice.hidden = retry.hidden = false;
+    notice.textContent = 'تعذّر عرض الصورة';
   });
-  picture.src = cached;
+  picture.addEventListener('load', () => {
+    preview.hidden = false;
+    notice.hidden = retry.hidden = true;
+    notice.textContent = '';
+  });
+  retry.onclick = () => {
+    retry.hidden = true;
+    notice.textContent = 'جارٍ تحميل الصورة…';
+    const fresh = new URL(original);
+    if (fresh.protocol === 'http:' || fresh.protocol === 'https:') {
+      fresh.searchParams.set('_image_retry', Date.now());
+    }
+    picture.src = fresh.href;
+  };
+  picture.decoding = 'async';
   picture.alt = record.name || (logoChoices ? 'خيارات الشعارات: أ، ب، ج' : answer ? 'صورة الإجابة' : 'صورة السؤال');
   frame.append(picture);
   if (media.sprite) {
@@ -398,10 +419,10 @@ function questionImage(content, record, answer = false, grouped = false) {
       frame.append(arrow);
     }
   }
-  const tile = el('div', 'bank-image-tile');
-  tile.append(grouped ? frame : imageZoomTrigger(frame));
+  tile.append(preview, notice, retry);
   if (record.name) tile.append(el('span', '', record.name));
   content.append(tile);
+  picture.src = original;
 }
 
 function imageZoomTrigger(media) {
@@ -409,8 +430,9 @@ function imageZoomTrigger(media) {
   zoom.type = 'button';
   zoom.append(media, el('span', 'bank-image-zoom-label', 'اضغط للتكبير'));
   zoom.onclick = () => {
-    const enlarged = media.cloneNode(true);
     const images = media.querySelectorAll('img');
+    if (![...images].some(picture => picture.complete && picture.naturalWidth)) return;
+    const enlarged = media.cloneNode(true);
     enlarged.querySelectorAll('img').forEach((picture, index) => {
       picture.src = images[index].currentSrc || images[index].src;
     });

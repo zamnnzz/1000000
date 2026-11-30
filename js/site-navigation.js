@@ -6,17 +6,20 @@
 
   const params = new URLSearchParams(location.search);
   const connection = navigator.connection;
-  if (!['login', 'account', 'history'].some(key => params.has(key)) &&
-      !connection?.saveData && !['slow-2g', '2g'].includes(connection?.effectiveType)) {
-    const warmLanding = () => {
-      const hint = document.createElement('link');
-      if (!hint.relList.supports('prefetch')) return;
+  const landing = onStoreHome ? '/baynana/' : '/';
+  const hint = document.createElement('link');
+  if (!['login', 'account', 'history'].some(key => params.has(key)) && hint.relList.supports('prefetch')) {
+    const warmLanding = event => {
+      if (hint.isConnected || document.readyState !== 'complete' ||
+          connection?.saveData || ['slow-2g', '2g', '3g'].includes(connection?.effectiveType)) return;
+      const link = event.target.closest('a[href]');
+      if (!link || link.origin !== location.origin || link.pathname !== landing || link.search || link.hash) return;
       hint.rel = 'prefetch';
-      hint.href = onStoreHome ? '/baynana/' : '/';
+      hint.href = landing;
       document.head.append(hint);
     };
-    if (document.readyState === 'complete') warmLanding();
-    else window.addEventListener('load', warmLanding, { once: true });
+    document.addEventListener('pointerover', warmLanding, { passive: true });
+    document.addEventListener('focusin', warmLanding);
   }
 
   if (!onStoreHome) return;
@@ -35,6 +38,8 @@
       const latest = String((await response.json()).version || '').trim();
       if (!latest) return;
       const updated = version && latest !== version;
+      if (updated && (document.activeElement?.matches('input, textarea, select, [contenteditable]') ||
+          document.querySelector('dialog[open], .support-overlay:not([hidden]), #codeModal:not([hidden])'))) return;
       version = latest;
       localStorage.setItem('zamn_site_version', latest);
       if (updated && onLanding()) {

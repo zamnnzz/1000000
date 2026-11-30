@@ -76,7 +76,12 @@
     return new Promise((resolve,reject)=>{
       const old=[...document.scripts].find(s=>s.src===src);
       if(old){ if(window.firebase) resolve(); else old.addEventListener("load",resolve,{once:true}); return; }
-      const s=document.createElement("script"); s.src=src; s.onload=resolve; s.onerror=reject; document.head.appendChild(s);
+      const s=document.createElement("script");
+      s.fetchPriority="low";
+      s.src=src;
+      s.onload=resolve;
+      s.onerror=reject;
+      document.head.appendChild(s);
     });
   }
   async function ensureFirebase(){
